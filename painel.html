@@ -278,7 +278,7 @@ const v2 = n => String(n).replace('.', ',');
 const SEM = [1, 2, 3, 4, 5];
 $('semana').innerHTML = SEM.map(d => `<fieldset data-d="${d}"><legend>${CI.DIAS[d][0].toUpperCase() + CI.DIAS[d].slice(1)}</legend>
   <label class="f">Carnes<textarea id="sC${d}" rows="4"></textarea></label>
-  <label class="f">Acompanhamentos<textarea id="sA${d}" rows="4"></textarea></label></fieldset>`).join('');
+  <label class="f">Acompanhamentos<textarea id="sA${d}" rows="6" style="min-height:140px"></textarea></label></fieldset>`).join('');
 const diaSemana = d => (C.semana || {})[d] && C.semana[d].carnes?.length ? C.semana[d] : { carnes: C.carnes, acomp: C.acomp };
 $('repete').onclick = () => { SEM.slice(1).forEach(d => { $('sC' + d).value = $('sC1').value; $('sA' + d).value = $('sA1').value }); toast('Copiado. Agora é só salvar') };
 function preenche() {

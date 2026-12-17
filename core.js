@@ -10,7 +10,19 @@ window.CI = (() => {
     novosPrecos: { P: 20, G: 25, desde: '2027-01-01' },
     acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Macarrão alho e óleo', 'Salada de cenoura com beterraba ralada'],
     carnes: ['Frango frito', 'Costela cozida com mandioca', 'Estrogonofe de frango'],
-    semana: {},   // 1 = segunda … 5 = sexta: { carnes: [...], acomp: [...] }. Dia vazio usa carnes/acomp acima.
+    // 1 = segunda … 5 = sexta. Dia sem carnes usa carnes/acomp acima.
+    semana: {
+      1: { carnes: ['Filé de peito à parmegiana', 'Filé de peito à milanesa', 'Rabada', 'Linguiça de frango'],
+           acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Macarrão alho e óleo', 'Salada de cenoura com abobrinha'] },
+      2: { carnes: ['Frango ao molho', 'Carne frita acebolada', 'Isca de fígado'],
+           acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Farofa', 'Salada de beterraba'] },
+      3: { carnes: ['Peito de frango frito', 'Costela assada de panela', 'Tilápia em posta frita'],
+           acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Salada de macarrão', 'Feijão tropeiro'] },
+      4: { carnes: ['Frango frito', 'Costela cozida com mandioca', 'Estrogonofe de frango'],
+           acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Macarrão alho e óleo', 'Salada de cenoura com beterraba ralada'] },
+      5: { carnes: ['Filé de peito à parmegiana', 'Filé de peito à milanesa', 'Churrasco'],
+           acomp: ['Arroz', 'Arroz integral', 'Feijão preto', 'Feijão tropeiro', 'Farofa', 'Couve refogada'] }
+    },
     regioes: [{ n: 'Sudoeste', t: 0 }, { n: 'Octogonal', t: 0 }, { n: 'Cruzeiro Velho', t: 0 }, { n: 'Cruzeiro Novo', t: 0 }],
     horarios: ['11:00 – 11:30', '11:30 – 12:00', '12:00 – 12:30', '12:30 – 13:00', '13:00 – 13:30'],
     aceitaNaEntrega: true
