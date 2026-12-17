@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="style.css">
 <style>
 .top{background:#2a1a12;color:#fbeedd;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:12px}
-.top img{width:58px;height:58px;border-radius:50%;background:var(--y);object-fit:cover;object-position:50% 10%}
+.top img{width:58px;height:58px;border-radius:50%;background:var(--y);object-fit:cover}
 .top h1{font-size:28px;margin:0;color:var(--y)}
 .top nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 .top nav button{background:transparent;color:#fbeedd;border-color:#6e5a4c;min-height:40px;padding:6px 14px}
@@ -35,7 +35,7 @@
 .card .acts>*{min-height:40px;padding:6px 12px;font-size:15px}
 .st{font-weight:800;font-size:13px;border-radius:99px;padding:2px 10px;background:var(--soft)}
 .vazio{border:3px dashed var(--line);border-radius:22px;padding:28px;text-align:center}
-.vazio img{width:120px}
+.vazio img{width:150px}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -50,7 +50,7 @@ section[hidden]{display:none}
 </head>
 <body>
 <div class="top band">
-  <img src="ineide.svg" alt="">
+  <img src="ineide-rosto.png" alt="">
   <h1>Painel da Ineide</h1>
   <nav id="abas"><button data-a="pedidos" aria-current="page">Pedidos</button><button data-a="producao">Produção</button><button data-a="cardapio">Cardápio e Pix</button><button data-a="backup">Backup</button></nav>
 </div>
@@ -203,7 +203,7 @@ function desenha() {
       ${p.tel ? `<a class="btn" target="_blank" rel="noopener" href="${esc(CI.wa(p.tel, AVISO[p.status](p)))}">Avisar no WhatsApp</a>` : ''}
       <button data-x="apaga" data-id="${esc(p.id)}">${apagar === p.id ? 'Toque de novo para excluir' : 'Excluir'}</button>
     </div></article>`).join('')
-    : `<div class="vazio"><img src="ineide.svg" alt=""><h3>Nenhum pedido ${filtro === 'todos' ? 'neste dia' : 'nesta etapa'}</h3><p class="muted">Quando chegar um pedido no WhatsApp, copie a mensagem e cole no campo acima.</p></div>`;
+    : `<div class="vazio"><img src="ineide.png" alt=""><h3>Nenhum pedido ${filtro === 'todos' ? 'neste dia' : 'nesta etapa'}</h3><p class="muted">Quando chegar um pedido no WhatsApp, copie a mensagem e cole no campo acima.</p></div>`;
   producao(D);
 }
 $('filtros').onclick = e => { if (e.target.dataset.f) { filtro = e.target.dataset.f; desenha() } };
