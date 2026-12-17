@@ -65,7 +65,9 @@ window.CI = (() => {
     : { stringValue: String(v) };
   const limpo = p => ({ id: p.id, criado: p.criado, entrega: p.entrega, nome: p.nome, tel: p.tel, regiao: p.regiao, end: p.end || '',
     horario: p.horario || '', itens: p.itens.map(i => ({ q: i.q, tam: i.tam, carne: i.carne, sem: i.sem || [], preco: i.preco })),
-    taxa: p.taxa || 0, pag: p.pag, obs: p.obs || '', pago: false, status: 'novo' });
+    taxa: p.taxa || 0, pag: p.pag, obs: p.obs || '', pago: false, status: 'novo', avisos: !!p.avisos });
+  // Cliente é identificado pelo telefone (só dígitos, sem o 55); sem telefone, pelo nome
+  const chaveCli = p => { const t = String(p.tel || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return t.length >= 8 ? t : 'n-' + String(p.nome || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 40) };
   // Site do cliente: grava o pedido na nuvem (só cria; não lê nada de ninguém)
   function enviarNuvem(p) {
     return fetch(`${REST}/pedidos?documentId=${encodeURIComponent(p.id)}&key=${FB.apiKey}`, {
@@ -201,5 +203,5 @@ window.CI = (() => {
   }
   const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
 
-  return { DEF, FB, ls, cfg, enviarNuvem, carregaNuvem, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
+  return { DEF, FB, ls, cfg, chaveCli, enviarNuvem, carregaNuvem, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
 })();

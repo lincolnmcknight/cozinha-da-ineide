@@ -58,6 +58,13 @@ section[hidden]{display:none}
 #diaNome{display:block;font-weight:800;font-size:14px;margin-top:2px}
 .itnovo{display:grid;grid-template-columns:70px 70px minmax(0,1fr) auto;gap:6px}
 #mItens li{margin:4px 0}
+.cli .nums{display:flex;gap:6px 16px;flex-wrap:wrap;font-weight:700}
+.cli .nums b{font:800 20px "Baloo 2",sans-serif}
+.cli textarea{min-height:56px}
+.cli .op{max-width:none}
+.sumido{background:var(--soft);border-radius:12px;padding:6px 10px;font-weight:700}
+.ficha{background:var(--soft);border-radius:12px;padding:6px 10px}
+#mFicha:empty{display:none}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -66,7 +73,7 @@ section[hidden]{display:none}
 <div class="top band">
   <img src="ineide-rosto.png" alt="">
   <h1>Painel da Ineide</h1>
-  <nav id="abas"><button data-a="pedidos" aria-current="page">Pedidos</button><button data-a="producao">Produção</button><button data-a="cardapio">Cardápio e Pix</button><button data-a="backup">Backup</button></nav>
+  <nav id="abas"><button data-a="pedidos" aria-current="page">Pedidos</button><button data-a="producao">Produção</button><button data-a="clientes">Clientes</button><button data-a="cardapio">Cardápio e Pix</button><button data-a="backup">Backup</button></nav>
 </div>
 <div class="conta" id="conta" hidden></div>
 <div class="kpis band"><div class="wrap">
@@ -94,6 +101,17 @@ section[hidden]{display:none}
   <p id="semTxt" class="muted"></p>
   <h2 style="margin-top:28px">Roteiro de entregas</h2>
   <div class="scroll"><table class="stack" id="tEnt"></table></div>
+</section>
+
+<section id="s-clientes" hidden>
+  <h2>Clientes</h2>
+  <p class="muted" style="margin-top:0" id="cliResumo"></p>
+  <div class="barra">
+    <label class="f" style="flex:1 1 260px">Procurar<input id="cliBusca" type="search" placeholder="Nome ou telefone"></label>
+    <button class="amar" id="cliCopia">Copiar números de quem quer o cardápio</button>
+  </div>
+  <div class="filtros" id="cliFiltros"></div>
+  <div class="cards" id="cliCards"></div>
 </section>
 
 <section id="s-cardapio" hidden>
@@ -161,7 +179,9 @@ section[hidden]{display:none}
 <div class="dlg" id="dNovo" role="dialog" aria-modal="true" aria-labelledby="nt"><div>
   <h2 id="nt">Pedido por telefone</h2>
   <form id="fNovo" style="display:grid;gap:10px">
-    <div class="grid2"><label class="f">Nome<input id="mNome" required></label><label class="f">Telefone<input id="mTel" type="tel"></label></div>
+    <div class="grid2"><label class="f">Nome<input id="mNome" list="dlCli" autocomplete="off" required></label><label class="f">Telefone<input id="mTel" type="tel"></label></div>
+    <datalist id="dlCli"></datalist>
+    <div class="ficha" id="mFicha"></div>
     <div class="grid2"><label class="f">Região<select id="mReg"></select></label><label class="f">Horário<select id="mHor"></select></label></div>
     <label class="f">Endereço<input id="mEnd"></label>
     <div><b>Marmitas</b>
@@ -180,6 +200,7 @@ section[hidden]{display:none}
 {
 const $ = id => document.getElementById(id), {esc, brl} = CI;
 let C = CI.cfg(), peds = CI.ls.get('ci.pedidos', []), filtro = 'todos', mItens = [], apagar = null;
+let fichas = CI.ls.get('ci.fichas', {}), hist = null, cliFiltro = 'todos', cliApagar = null;
 const ST = { novo: 'Novo', preparo: 'Em preparo', saiu: 'Saiu para entrega', entregue: 'Entregue' };
 const PROX = { novo: ['preparo', 'Começar preparo'], preparo: ['saiu', 'Saiu para entrega'], saiu: ['entregue', 'Entregue'] };
 const AVISO = {
@@ -198,6 +219,7 @@ const doDia = () => peds.filter(p => entregaDe(p) === $('dia').value);
 $('abas').onclick = e => { const a = e.target.dataset.a; if (!a) return;
   document.querySelectorAll('#abas button').forEach(b => b.toggleAttribute('aria-current', b === e.target));
   document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== 's-' + a);
+  if (a === 'clientes') { desenhaCli(); historico() }
   if (a === 'backup') { $('bk').value = JSON.stringify(peds); $('bkBaixa').href = URL.createObjectURL(new Blob([$('bk').value], { type: 'application/json' })) }
 };
 
@@ -216,6 +238,7 @@ function desenha() {
     <div class="muted">${esc(p.id)} · ${esc(p.horario)} · ${esc(p.regiao)}${p.end ? ' · ' + esc(p.end) : ''}</div>
     <ul>${p.itens.map(i => `<li>${i.q}x ${i.tam} · ${esc(i.carne)}${i.sem.length ? ' <span class="muted">(sem ' + esc(i.sem.join(', ')) + ')</span>' : ''}</li>`).join('')}</ul>
     ${p.obs ? `<div><b>Obs:</b> ${esc(p.obs)}</div>` : ''}
+    ${fichas[CI.chaveCli(p)]?.nota ? `<div class="ficha"><b>Ficha:</b> ${esc(fichas[CI.chaveCli(p)].nota)}</div>` : ''}
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="big">${brl(CI.total(p))}</span>
       <span class="chip ${p.pago ? 'ok' : 'av'}">${p.pago ? 'Pago' : p.pag === 'pix' ? 'Aguardando Pix' : 'Paga na entrega'}</span></div>
     <div class="acts">
@@ -277,8 +300,22 @@ $('novo').onclick = () => {
   $('mHor').innerHTML = C.horarios.map(h => `<option>${esc(h)}</option>`).join('');
   $('mCarne').innerHTML = CI.cardapioDo(C, $('dia').value).carnes.map(c => `<option>${esc(c)}</option>`).join('');
   $('nt').textContent = 'Pedido por telefone · ' + CI.fmtDia($('dia').value);
+  $('dlCli').innerHTML = clientes().map(c => `<option value="${esc(c.nome)}">${esc(c.tel || '')} · ${esc(c.regiao || '')}</option>`).join('');
+  $('mFicha').textContent = '';
   mItens = []; mDes(); $('dNovo').classList.add('on');
 };
+// cliente conhecido: preenche telefone, região e endereço e mostra a ficha
+function preencheCli(c) {
+  if (!c) return;
+  if (!$('mNome').value.trim()) $('mNome').value = c.nome;
+  if (!$('mTel').value.trim()) $('mTel').value = c.tel || '';
+  if (!$('mEnd').value.trim()) $('mEnd').value = c.end || '';
+  if (c.regiao && C.regioes.some(r => r.n === c.regiao)) $('mReg').value = c.regiao;
+  if (c.horario && C.horarios.includes(c.horario)) $('mHor').value = c.horario;
+  $('mFicha').innerHTML = `<b>${esc(c.nome)}</b> · ${c.n} ${c.n === 1 ? 'pedido' : 'pedidos'}${c.gosta ? ' · costuma pedir ' + esc(c.gosta) : ''}${c.nota ? '<br><b>Ficha:</b> ' + esc(c.nota) : ''}`;
+}
+$('mNome').addEventListener('change', () => { const v = $('mNome').value.trim().toLowerCase(); preencheCli(clientes().find(c => c.nome.toLowerCase() === v)) });
+$('mTel').addEventListener('change', () => { const k = CI.chaveCli({ tel: $('mTel').value }); preencheCli(clientes().find(c => c.k === k)) });
 const mDes = () => $('mItens').innerHTML = mItens.map(i => `<li>${i.q}x ${i.tam} · ${esc(i.carne)} · ${brl(i.q * i.preco)}</li>`).join('') || '<li class="muted">Nenhuma marmita ainda</li>';
 $('mAdd').onclick = () => { const P = CI.precos(C, $('dia').value), t = $('mTam').value; mItens.push({ q: Math.max(1, +$('mQ').value || 1), tam: t, carne: $('mCarne').value, sem: [], preco: P[t] }); $('mQ').value = 1; mDes() };
 $('fNovo').onsubmit = e => {
@@ -358,6 +395,103 @@ $('bkRest').onclick = () => {
   catch { toast('Esse texto não é um backup válido') }
 };
 
+/* clientes: montados sozinhos a partir dos pedidos (chave = telefone) */
+const REMOVIDO = 'Cliente removido';
+const diasDesde = s => Math.round((CI.data(CI.hoje()) - CI.data(s)) / 864e5);
+const SUMIDO = 14;
+function todosPedidos() {
+  const m = new Map((hist || []).map(p => [p.id, p]));
+  peds.forEach(p => m.set(p.id, p));
+  return [...m.values()].filter(p => p.status !== 'cancelado' && p.nome !== REMOVIDO && (p.nome || p.tel));
+}
+function clientes() {
+  const g = {};
+  todosPedidos().sort((a, b) => (a.criado || 0) - (b.criado || 0)).forEach(p => {
+    const k = CI.chaveCli(p), c = g[k] || (g[k] = { k, n: 0, total: 0, ultimo: '', primeiro: entregaDe(p), pratos: {}, tira: {}, avisos: false });
+    c.n++; c.total += CI.total(p);
+    const e = entregaDe(p); if (e >= c.ultimo) c.ultimo = e;
+    // dados mais recentes valem
+    if (p.nome) c.nome = p.nome; if (p.tel) c.tel = p.tel; if (p.regiao) c.regiao = p.regiao; if (p.end) c.end = p.end; if (p.horario) c.horario = p.horario;
+    if (typeof p.avisos === 'boolean') c.avisos = p.avisos; // a escolha do pedido mais recente vale
+    p.itens.forEach(i => { const t = `${i.tam} · ${i.carne}`; c.pratos[t] = (c.pratos[t] || 0) + i.q; (i.sem || []).forEach(s => c.tira[s] = (c.tira[s] || 0) + 1) });
+  });
+  return Object.values(g).map(c => {
+    const f = fichas[c.k] || {};
+    const top = Object.entries(c.pratos).sort((a, b) => b[1] - a[1])[0];
+    const tira = Object.entries(c.tira).filter(([, v]) => v >= Math.max(2, c.n / 2)).map(([s]) => s);
+    return Object.assign(c, { nome: c.nome || 'Sem nome', nota: f.nota || '', avisos: f.avisos ?? c.avisos, dias: diasDesde(c.ultimo),
+      gosta: top && c.n > 1 ? top[0] + (tira.length ? ', sem ' + tira.join(', ') : '') : '' });
+  }).sort((a, b) => b.ultimo.localeCompare(a.ultimo) || b.n - a.n);
+}
+// histórico completo da nuvem: carrega uma vez quando abre a aba Clientes
+function historico() {
+  if (hist || !naNuvem()) return;
+  hist = [];
+  NUVEM.todos().then(l => { hist = l; desenhaCli() }, () => { hist = null });
+}
+const CFILTROS = { todos: 'Todos', sumidos: `Sumidos (${SUMIDO}+ dias)`, novos: 'Pediram 1 vez', cardapio: 'Querem o cardápio' };
+function desenhaCli() {
+  const T = clientes(), busca = $('cliBusca').value.trim().toLowerCase(), dig = busca.replace(/\D/g, '');
+  const passa = { todos: () => true, sumidos: c => c.dias >= SUMIDO, novos: c => c.n === 1, cardapio: c => c.avisos };
+  $('cliResumo').textContent = `${T.length} ${T.length === 1 ? 'cliente' : 'clientes'} · ${T.filter(c => c.avisos).length} querem receber o cardápio · ${T.filter(c => c.dias >= SUMIDO).length} sem pedir há ${SUMIDO} dias ou mais` + (naNuvem() ? '' : ' · entre com Google para ver o histórico completo');
+  $('cliFiltros').innerHTML = Object.entries(CFILTROS).map(([k, n]) => `<button data-cf="${k}" aria-pressed="${cliFiltro === k}">${n} (${T.filter(passa[k]).length})</button>`).join('');
+  const L = T.filter(passa[cliFiltro]).filter(c => !busca || c.nome.toLowerCase().includes(busca) || (dig.length >= 3 && String(c.tel || '').replace(/\D/g, '').includes(dig)));
+  if (cliFiltro === 'sumidos') L.sort((a, b) => a.dias - b.dias);
+  const site = location.href.replace(/painel\.html.*$/, '');
+  $('cliCards').innerHTML = L.length ? L.map(c => {
+    const pn = c.nome.split(' ')[0];
+    const msg = c.dias >= SUMIDO ? `Oi, ${pn}! Que saudade! 😊 Faz tempo que você não pede uma marmita. O cardápio de hoje está aqui: ${site}` : `Oi, ${pn}! Tudo bem? 😊`;
+    return `<article class="card cli">
+      <header><h3>${esc(c.nome)}</h3>${c.n === 1 ? '<span class="st">Novo</span>' : ''}</header>
+      <div class="muted">${esc(c.tel || 'sem telefone')}${c.regiao ? ' · ' + esc(c.regiao) : ''}${c.end ? ' · ' + esc(c.end) : ''}</div>
+      <div class="nums"><span><b>${c.n}</b> ${c.n === 1 ? 'pedido' : 'pedidos'}</span><span><b>${brl(c.total)}</b> no total</span></div>
+      <div>Último pedido: ${esc(CI.fmtDia(c.ultimo))} ${c.dias > 0 ? `(há ${c.dias} ${c.dias === 1 ? 'dia' : 'dias'})` : c.dias === 0 ? '(hoje)' : ''}</div>
+      ${c.dias >= SUMIDO ? `<div class="sumido">Sem pedir há ${c.dias} dias</div>` : ''}
+      ${c.gosta ? `<div><b>Costuma pedir:</b> ${esc(c.gosta)}</div>` : ''}
+      <label class="f">Ficha <span>aparece nos pedidos</span><textarea data-nota="${esc(c.k)}" placeholder="Ex.: interfone quebrado, deixar na portaria">${esc(c.nota)}</textarea></label>
+      <label class="op"><input type="checkbox" data-av="${esc(c.k)}" ${c.avisos ? 'checked' : ''}>Quer receber o cardápio no WhatsApp</label>
+      <div class="acts">
+        ${c.tel ? `<a class="btn ok" target="_blank" rel="noopener" href="${esc(CI.wa(c.tel, msg))}">${c.dias >= SUMIDO ? 'Mandar saudade' : 'WhatsApp'}</a>` : ''}
+        <button class="amar" data-cn="${esc(c.k)}">Novo pedido</button>
+        <button data-ca="${esc(c.k)}">${cliApagar === c.k ? 'Toque de novo para apagar' : 'Apagar dados'}</button>
+      </div></article>`;
+  }).join('') : `<div class="vazio"><img src="ineide.png" alt=""><h3>${T.length ? 'Ninguém aqui' : 'Ainda não há clientes'}</h3><p class="muted">Cada pessoa que faz pedido entra nesta lista sozinha.</p></div>`;
+}
+const salvaFicha = (k, d) => { fichas[k] = Object.assign({}, fichas[k], d); CI.ls.set('ci.fichas', fichas); if (naNuvem()) NUVEM.gravaCli(k, d).catch(() => toast('Não consegui salvar na nuvem')) };
+$('cliBusca').oninput = desenhaCli;
+$('cliFiltros').onclick = e => { if (e.target.dataset.cf) { cliFiltro = e.target.dataset.cf; desenhaCli() } };
+$('cliCards').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.nota != null) { salvaFicha(t.dataset.nota, { nota: t.value.trim() }); toast('Ficha salva'); desenha() }
+  if (t.dataset.av != null) { salvaFicha(t.dataset.av, { avisos: t.checked }); desenhaCli() }
+});
+$('cliCards').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.cn) {
+    const c = clientes().find(x => x.k === b.dataset.cn);
+    document.querySelector('[data-a=pedidos]').click(); $('novo').click(); preencheCli(c);
+  }
+  if (b.dataset.ca) {
+    const k = b.dataset.ca;
+    if (cliApagar !== k) { cliApagar = k; return desenhaCli() }
+    cliApagar = null;
+    // tira nome, telefone e endereço de todos os pedidos dessa pessoa (os valores continuam nas contas)
+    const anon = p => Object.assign(p, { nome: REMOVIDO, tel: '', end: '', obs: '', avisos: false });
+    todosPedidos().filter(p => CI.chaveCli(p) === k).forEach(p => {
+      const local = peds.find(x => x.id === p.id); if (local) anon(local);
+      const h = (hist || []).find(x => x.id === p.id); if (h) anon(h);
+      sobe(local || h || anon(p));
+    });
+    delete fichas[k]; CI.ls.set('ci.fichas', fichas); if (naNuvem()) NUVEM.apagaCli(k).catch(() => {});
+    salva(); desenha(); desenhaCli(); toast('Dados do cliente apagados');
+  }
+};
+$('cliCopia').onclick = () => {
+  const n = clientes().filter(c => c.avisos && c.tel).map(c => `${c.nome}: ${c.tel}`);
+  if (!n.length) return toast('Ninguém marcou que quer receber o cardápio ainda');
+  copiar(n.join('\n'), `${n.length} números copiados`);
+};
+
 /* nuvem: login Google e pedidos do site em tempo real (nuvem.js) */
 const naNuvem = () => !!(window.NUVEM && NUVEM.ok());
 function sobe(p) { if (naNuvem()) NUVEM.grava(p).catch(() => toast('Não consegui salvar na nuvem')) }
@@ -374,7 +508,11 @@ function conta() {
   if (!u) el.innerHTML = `<span>Entre com a conta da Cozinha para receber os pedidos do site na hora.</span><button class="pri" data-c="entrar">Entrar com Google</button>`;
   else if (!N.ok()) el.innerHTML = `<span>A conta ${esc(u.email)} não tem acesso. Entre com ${esc(N.dona)}.</span><button data-c="sair">Trocar de conta</button>`;
   else el.innerHTML = `<span><i class="vivo" aria-hidden="true"></i>Recebendo os pedidos do site na hora</span><button data-c="sair">Sair</button>`;
-  if (N.ok() && !ouvindo) ouvir();
+  if (N.ok() && !ouvindo) {
+    ouvir();
+    NUVEM.ouvirClientes(f => { fichas = f; CI.ls.set('ci.fichas', f); desenha(); if (!$('s-clientes').hidden) desenhaCli() });
+    if (!$('s-clientes').hidden) historico();
+  }
   if (!N.ok()) ouvindo = false;
 }
 $('conta').onclick = e => {
@@ -400,7 +538,7 @@ function ouvir() {
     }
     const meus = new Set(peds.map(p => p.id));
     peds = [...docs, ...peds.filter(p => !ids.has(p.id) && (migrar || entregaDe(p) < desde))];
-    salva(); desenha();
+    salva(); desenha(); if (!$('s-clientes').hidden) desenhaCli();
     if (!primeiro) novos.filter(p => !meus.has(p.id)).forEach(p => {
       toast(`Novo pedido de ${p.nome} para ${CI.fmtDia(p.entrega)}`); bip();
       if (p.entrega !== $('dia').value && !doDia().length) { $('dia').value = p.entrega; desenha() }

@@ -142,10 +142,11 @@ footer h2{color:var(--y)}
           </div>
           <label class="f">Região<select id="regiao" required></select></label>
           <label class="f">Endereço<input id="end" name="street-address" autocomplete="street-address" placeholder="Quadra, bloco, apartamento" required></label>
-          <p class="muted lembra">Seus dados ficam guardados neste celular para os próximos pedidos.</p>
+          <p class="muted lembra">Seus dados ficam guardados neste celular para os próximos pedidos. A Cozinha da Ineide usa seus dados só para entregar e falar com você sobre os pedidos.</p>
         </div>
         <label class="f">Horário de entrega<select id="horario"></select></label>
         <label class="f">Observação <span>opcional</span><input id="obs" placeholder="Ex.: interfone com defeito, sem cebola"></label>
+        <label class="op avisos"><input type="checkbox" id="avisos">Quero receber o cardápio do dia no WhatsApp</label>
         <div class="pags" id="pags"></div>
         <div class="linha"><span>Marmitas</span><span id="vsub"></span></div>
         <div class="linha"><span>Entrega</span><span id="vtaxa"></span></div>
@@ -257,6 +258,9 @@ CAMPOS.forEach(k => { if (cli[k]) $(k).value = cli[k] });
 if (!$('horario').value) $('horario').selectedIndex = 0;
 const guardaCli = () => CI.ls.set('ci.cliente', Object.fromEntries(CAMPOS.map(k => [k, $(k).value])));
 CAMPOS.forEach(k => $(k).addEventListener(k === 'regiao' || k === 'horario' ? 'change' : 'input', guardaCli));
+// aceite do cardápio no WhatsApp: guardado à parte, desmarcado até a pessoa escolher
+$('avisos').checked = !!CI.ls.get('ci.avisos', false);
+$('avisos').onchange = () => CI.ls.set('ci.avisos', $('avisos').checked);
 const completo = () => ['nome', 'tel', 'regiao', 'end'].every(k => $(k).value.trim()) && $('fp').querySelectorAll('#campos :invalid').length === 0;
 function resumoCli(mostrar) {
   const ok = mostrar && completo();
@@ -272,7 +276,7 @@ $('fp').onsubmit = e => {
   if (!CI.janela(C).aberto) return location.reload();
   guardaCli(); resumoCli(true);
   pedido = { id: CI.novoId(), criado: Date.now(), entrega: DIA, nome: $('nome').value.trim(), tel: $('tel').value.trim(), regiao: $('regiao').value,
-    end: $('end').value.trim(), horario: $('horario').value, itens: sac, taxa: taxa(), pag: sel('pag'), obs: $('obs').value.trim() };
+    end: $('end').value.trim(), horario: $('horario').value, itens: sac, taxa: taxa(), pag: sel('pag'), obs: $('obs').value.trim(), avisos: $('avisos').checked };
   const tot = CI.total(pedido), msg = CI.mensagem(pedido, PAINEL);
   if (pedido.pag === 'pix') {
     const cod = CI.pix(C, tot, pedido.id);

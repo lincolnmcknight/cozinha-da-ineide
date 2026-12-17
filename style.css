@@ -22,6 +22,8 @@ button:hover,.btn:hover{filter:brightness(.96)}
 .amar{background:var(--y);border-color:var(--yd);color:#2a1a12}
 button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label.op:focus-within{outline:3px solid var(--r);outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
+label.op{display:flex;gap:10px;align-items:center;font-weight:700;cursor:pointer;min-height:44px}
+label.op input{width:22px;height:22px;min-height:0;padding:0;flex:none;accent-color:var(--r)}
 input,select,textarea{font:16px Nunito,system-ui,sans-serif;width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
 textarea{min-height:90px;resize:vertical}
 label.f{display:grid;gap:4px;font-weight:700}
