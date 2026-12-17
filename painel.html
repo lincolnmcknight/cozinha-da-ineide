@@ -8,6 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="painel.webmanifest">
+<meta name="theme-color" content="#2a1a12">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Painel Ineide">
 <style>
 .top{background:#2a1a12;color:#fbeedd;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:12px}
 .top img{width:58px;height:58px;border-radius:50%;background:var(--y);object-fit:cover}
@@ -73,7 +80,7 @@ section[hidden]{display:none}
 <div class="top band">
   <img src="ineide-rosto.png" alt="">
   <h1>Painel da Ineide</h1>
-  <nav id="abas"><button data-a="pedidos" aria-current="page">Pedidos</button><button data-a="producao">Produção</button><button data-a="clientes">Clientes</button><button data-a="cardapio">Cardápio e Pix</button><button data-a="backup">Backup</button></nav>
+  <nav id="abas"><button data-a="pedidos" aria-current="page">Pedidos</button><button data-a="producao">Produção</button><button data-a="clientes">Clientes</button><button data-a="cardapio">Cardápio e Pix</button><button data-a="backup">Backup</button><button id="instPainel" class="amar" hidden>Instalar app</button></nav>
 </div>
 <div class="conta" id="conta" hidden></div>
 <div class="kpis band"><div class="wrap">
@@ -547,6 +554,12 @@ function ouvir() {
   }, () => toast('Sem acesso aos pedidos da nuvem'));
 }
 addEventListener('nuvem', conta);
+/* painel instalável como app no celular da Ineide */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+let pedInst = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedInst = e; $('instPainel').hidden = false });
+addEventListener('appinstalled', () => { $('instPainel').hidden = true; toast('Painel instalado!') });
+$('instPainel').onclick = () => { if (pedInst) { pedInst.prompt(); pedInst = null; $('instPainel').hidden = true } };
 CI.carregaNuvem().then(() => { C = CI.cfg(); preenche() });
 
 $('dia').value = CI.diaEntrega(); $('dia').onchange = desenha;
