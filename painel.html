@@ -42,6 +42,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .big{font:800 22px "Baloo 2",sans-serif}
 .scroll{overflow-x:auto}
 section[hidden]{display:none}
+.conta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:10px 16px;background:#2a1a12;color:#fbeedd;font-weight:700;text-align:center;border-top:1px solid #ffffff22}
+.conta[hidden]{display:none}
+.conta.ok{background:#1f9d55;color:#fff}
+.conta.ok button{background:transparent;color:#fff;border-color:#fff}
+.conta button{min-height:40px;padding:4px 16px}
+.vivo{display:inline-block;width:10px;height:10px;border-radius:50%;background:#fff;margin-right:8px;animation:pisca 1.6s infinite}
+@keyframes pisca{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.vivo{animation:none}}
 .semana{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
 .semana fieldset{border:2px solid var(--line);border-radius:18px;padding:12px 14px 14px;margin:0;display:grid;gap:8px;background:var(--card)}
 .semana fieldset.hoje{border-color:var(--r)}
@@ -60,6 +68,7 @@ section[hidden]{display:none}
   <h1>Painel da Ineide</h1>
   <nav id="abas"><button data-a="pedidos" aria-current="page">Pedidos</button><button data-a="producao">Produção</button><button data-a="cardapio">Cardápio e Pix</button><button data-a="backup">Backup</button></nav>
 </div>
+<div class="conta" id="conta" hidden></div>
 <div class="kpis band"><div class="wrap">
   <label class="f" style="color:#2a1a12">Dia<input type="date" id="dia"></label>
   <div class="kpi"><b id="kPed">0</b><span>pedidos</span></div>
@@ -118,14 +127,14 @@ section[hidden]{display:none}
     <button id="padrao">Voltar ao cardápio padrão</button>
   </div>
   <h3 style="margin-top:28px">Link para os clientes</h3>
-  <p class="muted">Depois de salvar, copie este link e mande no status ou nos grupos do WhatsApp. Ele leva o cardápio de hoje junto.</p>
+  <p class="muted">O site sempre mostra o último cardápio salvo aqui. Mande este link no status ou nos grupos do WhatsApp.</p>
   <div class="copia" id="link"></div>
   <button class="amar" id="copiaLink">Copiar link do cardápio</button>
 </section>
 
 <section id="s-backup" hidden>
   <h2>Backup dos pedidos</h2>
-  <p class="muted">Os pedidos ficam guardados só neste aparelho. Copie o backup uma vez por semana e mande para você mesma no WhatsApp. Para passar para outro celular, cole o backup lá e toque em Restaurar.</p>
+  <p class="muted">Com o login do Google, os pedidos ficam guardados na nuvem e aparecem em qualquer aparelho. Mesmo assim, de vez em quando vale copiar o backup e mandar para você mesma no WhatsApp.</p>
   <textarea id="bk" rows="8"></textarea>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
     <button class="amar" id="bkCopia">Copiar backup</button>
@@ -220,14 +229,15 @@ $('cards').onclick = e => {
   if (x === 'despagar') p.pago = false;
   if (x === 'avanca') p.status = PROX[p.status][0];
   if (x === 'cobrar') return cobrar(p);
-  if (x === 'apaga') { if (apagar !== p.id) { apagar = p.id; return desenha() } peds = peds.filter(q => q !== p); toast('Pedido excluído') }
+  if (x === 'apaga') { if (apagar !== p.id) { apagar = p.id; return desenha() } peds = peds.filter(q => q !== p); desce(p.id); toast('Pedido excluído') }
+  else sobe(p);
   apagar = null; salva(); desenha();
 };
 function adiciona(p) {
   const velho = peds.find(x => x.id === p.id);
   $('dia').value = (velho || p).entrega || CI.dia(velho.criado); filtro = 'todos';
   if (velho) { desenha(); return toast(`O pedido ${p.id} já está no painel`) }
-  peds.push(p); salva(); desenha(); toast(`Pedido ${p.id} entrou em ${CI.fmtDia(p.entrega)}`);
+  peds.push(p); sobe(p); salva(); desenha(); toast(`Pedido ${p.id} entrou em ${CI.fmtDia(p.entrega)}`);
 }
 $('importar').onclick = () => {
   const p = CI.lerMensagem($('cola').value);
@@ -269,9 +279,9 @@ $('fNovo').onsubmit = e => {
   e.preventDefault();
   if (!mItens.length) return toast('Coloque pelo menos uma marmita');
   const reg = C.regioes.find(r => r.n === $('mReg').value) || {};
-  peds.push({ id: CI.novoId(), criado: Date.now(), entrega: $('dia').value, nome: $('mNome').value.trim(), tel: $('mTel').value.trim(), regiao: $('mReg').value, end: $('mEnd').value.trim(),
-    horario: $('mHor').value, itens: mItens, taxa: reg.t || 0, pag: $('mPag').value, obs: $('mObs').value.trim(), pago: false, status: 'novo' });
-  salva(); $('fNovo').reset(); $('dNovo').classList.remove('on'); desenha(); toast('Pedido salvo');
+  const np = { id: CI.novoId(), criado: Date.now(), entrega: $('dia').value, nome: $('mNome').value.trim(), tel: $('mTel').value.trim(), regiao: $('mReg').value, end: $('mEnd').value.trim(),
+    horario: $('mHor').value, itens: mItens, taxa: reg.t || 0, pag: $('mPag').value, obs: $('mObs').value.trim(), pago: false, status: 'novo' };
+  peds.push(np); sobe(np); salva(); $('fNovo').reset(); $('dNovo').classList.remove('on'); desenha(); toast('Pedido salvo');
 };
 
 /* produção */
@@ -305,7 +315,7 @@ function preenche() {
   $('cReg').value = C.regioes.map(r => `${r.n}; ${v2(r.t)}`).join('\n'); $('cHor').value = C.horarios.join('\n');
   $('cEnt').checked = !!C.aceitaNaEntrega;
   $('cChave').value = C.pixChave; $('cNome').value = C.pixNome; $('cCid').value = C.pixCidade; $('cZap').value = C.whatsapp;
-  $('link').textContent = CI.linkCardapio(C, location.href.replace(/painel\.html.*$/, 'index.html'));
+  $('link').textContent = location.href.replace(/painel\.html.*$/, '');
 }
 const linhas = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
 $('salvar').onclick = () => {
@@ -321,23 +331,80 @@ $('salvar').onclick = () => {
   const falta = SEM.find(d => !novo.semana[d].carnes.length);
   if (falta) return toast('Falta a carne de ' + CI.DIAS[falta]);
   if (!novo.precos.P || !novo.precos.G) return toast('Confira os preços');
-  CI.ls.set('ci.cfg', novo); C = CI.cfg(); preenche(); desenha(); toast('Cardápio salvo');
+  CI.ls.set('ci.cfg', novo);
+  if (!naNuvem()) { C = CI.cfg(); preenche(); desenha(); return toast('Salvo só neste aparelho. Entre com Google para o site mostrar o cardápio novo') }
+  CI.ls.set('ci.cfgNuvem', novo); C = CI.cfg(); preenche(); desenha();
+  NUVEM.salvaCfg(novo).then(() => toast('Cardápio salvo. O site já mostra o novo cardápio'), () => toast('Não consegui salvar na nuvem. Tente de novo'));
 };
-$('padrao').onclick = () => { CI.ls.set('ci.cfg', {}); C = CI.cfg(); preenche(); toast('Cardápio padrão de volta') };
+$('padrao').onclick = () => {
+  CI.ls.set('ci.cfg', {}); CI.ls.set('ci.cfgNuvem', {}); C = CI.cfg(); preenche();
+  if (naNuvem()) NUVEM.salvaCfg({});
+  toast('Cardápio padrão de volta');
+};
 $('copiaLink').onclick = () => copiar($('link').textContent, 'Link copiado! Cole no WhatsApp');
 
 /* backup */
 $('bkCopia').onclick = () => copiar($('bk').value, 'Backup copiado');
 $('bkRest').onclick = () => {
   try { const d = JSON.parse($('bk').value); if (!Array.isArray(d)) throw 0;
-    const ids = new Set(peds.map(p => p.id)); d.forEach(p => { if (p && p.id && !ids.has(p.id)) peds.push(p) }); salva(); desenha(); toast(`${d.length} pedidos conferidos`) }
+    const ids = new Set(peds.map(p => p.id)); d.forEach(p => { if (p && p.id && !ids.has(p.id)) { peds.push(p); sobe(p) } }); salva(); desenha(); toast(`${d.length} pedidos conferidos`) }
   catch { toast('Esse texto não é um backup válido') }
 };
 
+/* nuvem: login Google e pedidos do site em tempo real (nuvem.js) */
+const naNuvem = () => !!(window.NUVEM && NUVEM.ok());
+function sobe(p) { if (naNuvem()) NUVEM.grava(p).catch(() => toast('Não consegui salvar na nuvem')) }
+function desce(id) { if (naNuvem()) NUVEM.apaga(id).catch(() => {}) }
+function bip() {
+  try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination);
+    o.frequency.value = 880; g.gain.setValueAtTime(.25, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .6); o.start(); o.stop(a.currentTime + .6) } catch { }
+}
+let ouvindo = false, primeiro = true;
+function conta() {
+  const N = window.NUVEM, u = N && N.user, el = $('conta');
+  el.hidden = !N; if (!N) return;
+  el.classList.toggle('ok', N.ok());
+  if (!u) el.innerHTML = `<span>Entre com a conta da Cozinha para receber os pedidos do site na hora.</span><button class="pri" data-c="entrar">Entrar com Google</button>`;
+  else if (!N.ok()) el.innerHTML = `<span>A conta ${esc(u.email)} não tem acesso. Entre com ${esc(N.dona)}.</span><button data-c="sair">Trocar de conta</button>`;
+  else el.innerHTML = `<span><i class="vivo" aria-hidden="true"></i>Recebendo os pedidos do site na hora</span><button data-c="sair">Sair</button>`;
+  if (N.ok() && !ouvindo) ouvir();
+  if (!N.ok()) ouvindo = false;
+}
+$('conta').onclick = e => {
+  const c = e.target.dataset.c; if (!c) return;
+  if (c === 'entrar') NUVEM.entrar().catch(err => toast(/popup-closed|cancelled/.test(err.code || '') ? 'Login cancelado' : 'Não deu para entrar. Tente de novo'));
+  if (c === 'sair') NUVEM.sair();
+};
+function ouvir() {
+  ouvindo = true; primeiro = true;
+  const d = new Date(); d.setDate(d.getDate() - 45);
+  const desde = CI.dia(d.getTime());
+  NUVEM.ouvir(desde, (docs, novos, cache) => {
+    const ids = new Set(docs.map(p => p.id));
+    // primeira vez: sobe os pedidos que estavam só neste aparelho
+    const migrar = !cache && !CI.ls.get('ci.migrado', false);
+    if (migrar) {
+      peds.filter(p => !ids.has(p.id) && entregaDe(p) >= desde).forEach(p => NUVEM.grava(p));
+      CI.ls.set('ci.migrado', true);
+    }
+    const meus = new Set(peds.map(p => p.id));
+    peds = [...docs, ...peds.filter(p => !ids.has(p.id) && (migrar || entregaDe(p) < desde))];
+    salva(); desenha();
+    if (!primeiro) novos.filter(p => !meus.has(p.id)).forEach(p => {
+      toast(`Novo pedido de ${p.nome} para ${CI.fmtDia(p.entrega)}`); bip();
+      if (p.entrega !== $('dia').value && !doDia().length) { $('dia').value = p.entrega; desenha() }
+    });
+    if (!cache) primeiro = false;
+  }, () => toast('Sem acesso aos pedidos da nuvem'));
+}
+addEventListener('nuvem', conta);
+CI.carregaNuvem().then(() => { C = CI.cfg(); preenche() });
+
 $('dia').value = CI.diaEntrega(); $('dia').onchange = desenha;
-preenche(); desenha(); doLink();
+preenche(); desenha(); doLink(); conta();
 }
 </script>
+<script type="module" src="nuvem.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

@@ -41,7 +41,49 @@ window.CI = (() => {
     if (!m) return null;
     try { return JSON.parse(b64d(m[1])) } catch { return null }
   }
-  function cfg() { return Object.assign({}, DEF, ls.get('ci.cfg', {}), cfgDoLink() || {}) }
+  // ordem: padrão < salvo neste aparelho < link antigo com #c= < salvo na nuvem pelo painel (sempre o mais novo)
+  function cfg() { return Object.assign({}, DEF, ls.get('ci.cfg', {}), cfgDoLink() || {}, ls.get('ci.cfgNuvem', {})) }
+
+  /* ---------- Firebase (nuvem) ---------- */
+  const FB = {
+    apiKey: 'AIzaSyAh-2Nphtai32JF9utNjCdl23nMANaUvy8',
+    authDomain: 'cozinha-da-ineide.firebaseapp.com',
+    projectId: 'cozinha-da-ineide',
+    storageBucket: 'cozinha-da-ineide.firebasestorage.app',
+    messagingSenderId: '914057131662',
+    appId: '1:914057131662:web:68e8b8f42cf54244dffbdf',
+    dona: 'cozinhadaineide@gmail.com'
+  };
+  const REST = `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
+  // Valor JS -> formato da API REST do Firestore
+  const fsv = v => v === null || v === undefined ? { nullValue: null }
+    : typeof v === 'boolean' ? { booleanValue: v }
+    : typeof v === 'number' ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v })
+    : Array.isArray(v) ? { arrayValue: v.length ? { values: v.map(fsv) } : {} }
+    : typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fsv(x)])) } }
+    : { stringValue: String(v) };
+  const limpo = p => ({ id: p.id, criado: p.criado, entrega: p.entrega, nome: p.nome, tel: p.tel, regiao: p.regiao, end: p.end || '',
+    horario: p.horario || '', itens: p.itens.map(i => ({ q: i.q, tam: i.tam, carne: i.carne, sem: i.sem || [], preco: i.preco })),
+    taxa: p.taxa || 0, pag: p.pag, obs: p.obs || '', pago: false, status: 'novo' });
+  // Site do cliente: grava o pedido na nuvem (só cria; não lê nada de ninguém)
+  function enviarNuvem(p) {
+    return fetch(`${REST}/pedidos?documentId=${encodeURIComponent(p.id)}&key=${FB.apiKey}`, {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: fsv(limpo(p)).mapValue.fields })
+    }).then(r => r.ok || r.status === 409).catch(() => false);
+  }
+  // Cardápio salvo pelo painel (público). Espera no máximo 2,5 s; se falhar usa o último guardado.
+  async function carregaNuvem() {
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
+      const r = await fetch(`${REST}/config/cardapio?key=${FB.apiKey}`, { signal: ctl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      if (r.status === 404) return ls.set('ci.cfgNuvem', {});
+      if (!r.ok) return;
+      const d = await r.json();
+      ls.set('ci.cfgNuvem', JSON.parse(d.fields?.json?.stringValue || '{}'));
+    } catch { }
+  }
   function linkCardapio(c, base) {
     const { carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega } = c;
     return base.split('#')[0] + '#c=' + b64e(JSON.stringify({ carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega }));
@@ -148,5 +190,5 @@ window.CI = (() => {
   }
   const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
 
-  return { DEF, ls, cfg, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
+  return { DEF, FB, ls, cfg, enviarNuvem, carregaNuvem, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
 })();
