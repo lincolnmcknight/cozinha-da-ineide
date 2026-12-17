@@ -167,6 +167,7 @@ footer h2{color:var(--y)}
 const $ = id => document.getElementById(id), {esc, brl} = CI;
 const C = CI.cfg(), DIA = CI.diaEntrega(), M = CI.cardapioDo(C, DIA), P = CI.precos(C, DIA);
 let sac = CI.ls.get('ci.sacola', []), q = 1, pedido = null;
+const PAINEL = new URL('painel.html', location.href).href;
 // sacola de outro dia (cardápio diferente) é descartada
 if (CI.ls.get('ci.sacolaDia', '') !== DIA) sac = [];
 
@@ -234,7 +235,7 @@ $('fp').onsubmit = e => {
   CI.ls.set('ci.cliente', { nome: $('nome').value, tel: $('tel').value, regiao: $('regiao').value, end: $('end').value });
   pedido = { id: CI.novoId(), criado: Date.now(), entrega: DIA, nome: $('nome').value.trim(), tel: $('tel').value.trim(), regiao: $('regiao').value,
     end: $('end').value.trim(), horario: $('horario').value, itens: sac, taxa: taxa(), pag: sel('pag'), obs: $('obs').value.trim() };
-  const tot = CI.total(pedido), msg = CI.mensagem(pedido);
+  const tot = CI.total(pedido), msg = CI.mensagem(pedido, PAINEL);
   if (pedido.pag === 'pix') {
     const cod = CI.pix(C, tot, pedido.id);
     $('dt').textContent = 'Pague com Pix';
@@ -252,7 +253,7 @@ $('fp').onsubmit = e => {
   $('dlg').classList.add('on');
 };
 function copiar(t, ok) { navigator.clipboard.writeText(t).then(() => toast(ok), () => toast('Não deu para copiar: segure o texto e copie')) }
-$('copiaPed').onclick = () => pedido && copiar(CI.mensagem(pedido), 'Pedido copiado!');
+$('copiaPed').onclick = () => pedido && copiar(CI.mensagem(pedido, PAINEL), 'Pedido copiado!');
 $('enviar').addEventListener('click', () => { setTimeout(() => { sac = []; desenha(); $('obs').value = ''; $('dlg').classList.remove('on'); toast('Pedido enviado. Obrigada!') }, 800) });
 $('fechar').onclick = () => $('dlg').classList.remove('on');
 addTxt(); desenha();

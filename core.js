@@ -96,16 +96,32 @@ window.CI = (() => {
   /* ---------- Mensagem do pedido (WhatsApp) ---------- */
   const subtotal = p => p.itens.reduce((s, i) => s + i.q * i.preco, 0);
   const total = p => subtotal(p) + (p.taxa || 0);
-  function mensagem(p) {
+  // Pedido compacto dentro de um link: a Ineide toca no link e o painel importa sozinho.
+  const codPedido = p => b64e(JSON.stringify([p.id, p.entrega || '', p.nome, p.tel, p.regiao, p.end, p.horario,
+    p.itens.map(i => [i.q, i.tam, i.carne, i.sem, i.preco]), p.taxa || 0, p.pag, p.obs || '']));
+  function lerCodPedido(s) {
+    try {
+      const [id, entrega, nome, tel, regiao, end, horario, it, taxa, pag, obs] = JSON.parse(b64d(s));
+      if (!id || !Array.isArray(it) || !it.length) return null;
+      return { id, criado: Date.now(), entrega: entrega || diaEntrega(), nome, tel, regiao, end, horario,
+        itens: it.map(([q, tam, carne, sem, preco]) => ({ q: +q, tam, carne, sem: sem || [], preco: +preco })),
+        taxa: +taxa || 0, pag: pag === 'entrega' ? 'entrega' : 'pix', obs: obs || '', pago: false, status: 'novo' };
+    } catch { return null }
+  }
+  const linkPedido = (p, painel) => painel + '#p=' + codPedido(p);
+  function mensagem(p, painel) {
     const L = [`*Pedido ${p.id} · Cozinha da Ineide*`, ...(p.entrega ? [`Dia: ${fmtDia(p.entrega)}`] : []), `Nome: ${p.nome}`, `Telefone: ${p.tel}`,
       `Entrega: ${p.regiao} · ${p.end}`, `Horário: ${p.horario}`, 'Itens:'];
     p.itens.forEach(i => L.push(`- ${i.q}x Marmita ${i.tam} · ${i.carne}${i.sem.length ? ' · sem ' + i.sem.join(', ') : ''} · ${brl(i.q * i.preco)}`));
     L.push(`Taxa de entrega: ${brl(p.taxa || 0)}`, `Total: ${brl(total(p))}`,
       `Pagamento: ${p.pag === 'pix' ? 'Pix (envio o comprovante aqui)' : 'Na entrega'}`);
     if (p.obs) L.push(`Obs: ${p.obs}`);
+    if (painel) L.push('', `Painel da Ineide: ${linkPedido(p, painel)}`);
     return L.join('\n');
   }
   function lerMensagem(txt) {
+    const lk = txt.match(/#p=([\w-]+)/);
+    if (lk) { const p = lerCodPedido(lk[1]); if (p) return p }
     const t = txt.replace(/\r/g, '').replace(/\*/g, '');
     const id = (t.match(/Pedido\s+([A-Z0-9]{3,12})/) || [])[1];
     const campo = k => ((t.match(new RegExp('^\\s*' + k + ':\\s*(.*)$', 'mi')) || [])[1] || '').trim();
@@ -132,5 +148,5 @@ window.CI = (() => {
   }
   const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
 
-  return { DEF, ls, cfg, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, wa };
+  return { DEF, ls, cfg, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
 })();
