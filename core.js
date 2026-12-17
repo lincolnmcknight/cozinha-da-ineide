@@ -10,6 +10,7 @@ window.CI = (() => {
     novosPrecos: { P: 20, G: 25, desde: '2027-01-01' },
     acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Macarrão alho e óleo', 'Salada de cenoura com beterraba ralada'],
     carnes: ['Frango frito', 'Costela cozida com mandioca', 'Estrogonofe de frango'],
+    semana: {},   // 1 = segunda … 5 = sexta: { carnes: [...], acomp: [...] }. Dia vazio usa carnes/acomp acima.
     regioes: [{ n: 'Sudoeste', t: 0 }, { n: 'Octogonal', t: 0 }, { n: 'Cruzeiro Velho', t: 0 }, { n: 'Cruzeiro Novo', t: 0 }],
     horarios: ['11:00 – 11:30', '11:30 – 12:00', '12:00 – 12:30', '12:30 – 13:00', '13:00 – 13:30'],
     aceitaNaEntrega: true
@@ -30,13 +31,22 @@ window.CI = (() => {
   }
   function cfg() { return Object.assign({}, DEF, ls.get('ci.cfg', {}), cfgDoLink() || {}) }
   function linkCardapio(c, base) {
-    const { carnes, acomp, precos, novosPrecos, regioes, horarios, aceitaNaEntrega } = c;
-    return base.split('#')[0] + '#c=' + b64e(JSON.stringify({ carnes, acomp, precos, novosPrecos, regioes, horarios, aceitaNaEntrega }));
+    const { carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega } = c;
+    return base.split('#')[0] + '#c=' + b64e(JSON.stringify({ carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega }));
   }
 
-  const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
-  const dia = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
-  const precos = c => (c.novosPrecos && c.novosPrecos.desde && hoje() >= c.novosPrecos.desde) ? c.novosPrecos : c.precos;
+  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const hoje = () => iso(new Date());
+  const dia = ts => iso(new Date(ts));
+  const data = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d, 12) };
+  const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const nomeDia = s => DIAS[data(s).getDay()];
+  const fmtDia = s => { const d = data(s); return DIAS[d.getDay()] + ', ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') };
+  const util = s => { const w = data(s).getDay(); return w > 0 && w < 6 };
+  // Dia da entrega: hoje se for dia útil; sábado e domingo passam para segunda.
+  function diaEntrega() { const d = new Date(); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return iso(d) }
+  function cardapioDo(c, s) { const m = (c.semana || {})[data(s).getDay()]; return m && m.carnes && m.carnes.length ? { carnes: m.carnes, acomp: m.acomp || c.acomp } : { carnes: c.carnes, acomp: c.acomp } }
+  const precos = (c, s) => (c.novosPrecos && c.novosPrecos.desde && (s || hoje()) >= c.novosPrecos.desde) ? c.novosPrecos : c.precos;
   const brl = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const num = s => Number(String(s).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -75,7 +85,7 @@ window.CI = (() => {
   const subtotal = p => p.itens.reduce((s, i) => s + i.q * i.preco, 0);
   const total = p => subtotal(p) + (p.taxa || 0);
   function mensagem(p) {
-    const L = [`*Pedido ${p.id} · Cozinha da Ineide*`, `Nome: ${p.nome}`, `Telefone: ${p.tel}`,
+    const L = [`*Pedido ${p.id} · Cozinha da Ineide*`, ...(p.entrega ? [`Dia: ${fmtDia(p.entrega)}`] : []), `Nome: ${p.nome}`, `Telefone: ${p.tel}`,
       `Entrega: ${p.regiao} · ${p.end}`, `Horário: ${p.horario}`, 'Itens:'];
     p.itens.forEach(i => L.push(`- ${i.q}x Marmita ${i.tam} · ${i.carne}${i.sem.length ? ' · sem ' + i.sem.join(', ') : ''} · ${brl(i.q * i.preco)}`));
     L.push(`Taxa de entrega: ${brl(p.taxa || 0)}`, `Total: ${brl(total(p))}`,
@@ -94,8 +104,15 @@ window.CI = (() => {
     });
     if (!itens.length) return null;
     const ent = campo('Entrega'), k = ent.indexOf(' · ');
+    let entrega = diaEntrega();
+    const dm = campo('Dia').match(/(\d{1,2})\/(\d{1,2})/);
+    if (dm) { // ano: o mais próximo de hoje (pedido de dezembro para janeiro vira o ano seguinte)
+      const h = new Date(); let a = h.getFullYear(); const m = +dm[2];
+      if (m < h.getMonth() + 1 - 6) a++; else if (m > h.getMonth() + 1 + 6) a--;
+      entrega = a + '-' + String(m).padStart(2, '0') + '-' + String(+dm[1]).padStart(2, '0');
+    }
     return {
-      id: id || novoId(), criado: Date.now(), nome: campo('Nome'), tel: campo('Telefone'),
+      id: id || novoId(), criado: Date.now(), entrega, nome: campo('Nome'), tel: campo('Telefone'),
       regiao: k < 0 ? ent : ent.slice(0, k), end: k < 0 ? '' : ent.slice(k + 3), horario: campo('Horário'),
       itens, taxa: num(campo('Taxa de entrega')), pag: /entrega/i.test(campo('Pagamento')) ? 'entrega' : 'pix',
       obs: campo('Obs'), pago: false, status: 'novo'
@@ -103,5 +120,5 @@ window.CI = (() => {
   }
   const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
 
-  return { DEF, ls, cfg, linkCardapio, hoje, dia, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, wa };
+  return { DEF, ls, cfg, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, wa };
 })();

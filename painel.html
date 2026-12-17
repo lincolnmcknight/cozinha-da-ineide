@@ -42,6 +42,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .big{font:800 22px "Baloo 2",sans-serif}
 .scroll{overflow-x:auto}
 section[hidden]{display:none}
+.semana{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.semana fieldset{border:2px solid var(--line);border-radius:18px;padding:12px 14px 14px;margin:0;display:grid;gap:8px;background:var(--card)}
+.semana fieldset.hoje{border-color:var(--r)}
+.semana legend{font:800 20px "Baloo 2",sans-serif;padding:0 6px}
+.semana textarea{min-height:96px}
+#diaNome{display:block;font-weight:800;font-size:14px;margin-top:2px}
 .itnovo{display:grid;grid-template-columns:70px 70px minmax(0,1fr) auto;gap:6px}
 #mItens li{margin:4px 0}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
@@ -82,11 +88,10 @@ section[hidden]{display:none}
 </section>
 
 <section id="s-cardapio" hidden>
-  <h2>Cardápio do dia</h2>
-  <div class="grid2">
-    <label class="f">Carnes <span>uma por linha</span><textarea id="cCarnes" rows="5"></textarea></label>
-    <label class="f">Acompanhamentos <span>um por linha</span><textarea id="cAcomp" rows="5"></textarea></label>
-  </div>
+  <h2>Cardápio da semana</h2>
+  <p class="muted" style="margin-top:0">Um cardápio para cada dia, de segunda a sexta. Sábado e domingo não tem entrega: quem abrir o site no fim de semana já encomenda para segunda. Escreva uma carne ou acompanhamento por linha.</p>
+  <div class="semana" id="semana"></div>
+  <button id="repete" style="margin-top:10px">Repetir o cardápio de segunda nos outros dias</button>
   <h3 style="margin-top:20px">Preços</h3>
   <div class="grid2">
     <label class="f">Marmita P agora<input id="cP" inputmode="decimal"></label>
@@ -171,7 +176,8 @@ const AVISO = {
 const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); setTimeout(() => $('toast').classList.remove('on'), 2200) };
 const salva = () => CI.ls.set('ci.pedidos', peds) || toast('Não consegui salvar neste navegador');
 const copiar = (t, ok) => navigator.clipboard.writeText(t).then(() => toast(ok), () => toast('Não deu para copiar: segure o texto e copie'));
-const doDia = () => peds.filter(p => CI.dia(p.criado) === $('dia').value);
+const entregaDe = p => p.entrega || CI.dia(p.criado);
+const doDia = () => peds.filter(p => entregaDe(p) === $('dia').value);
 
 /* abas */
 $('abas').onclick = e => { const a = e.target.dataset.a; if (!a) return;
@@ -222,7 +228,7 @@ $('importar').onclick = () => {
   if (!p) return toast('Não achei as marmitas nessa mensagem');
   const velho = peds.find(x => x.id === p.id);
   if (velho) return toast(`O pedido ${p.id} já está no painel`);
-  peds.push(p); salva(); $('cola').value = ''; $('dia').value = CI.hoje(); filtro = 'todos'; desenha(); toast(`Pedido ${p.id} importado`);
+  peds.push(p); salva(); $('cola').value = ''; $('dia').value = p.entrega; filtro = 'todos'; desenha(); toast(`Pedido ${p.id} importado para ${CI.fmtDia(p.entrega)}`);
 };
 function cobrar(p) {
   const cod = CI.pix(C, CI.total(p), p.id);
@@ -238,24 +244,25 @@ document.querySelectorAll('[data-fecha]').forEach(b => b.onclick = () => b.close
 $('novo').onclick = () => {
   $('mReg').innerHTML = C.regioes.map(r => `<option>${esc(r.n)}</option>`).join('');
   $('mHor').innerHTML = C.horarios.map(h => `<option>${esc(h)}</option>`).join('');
-  $('mCarne').innerHTML = C.carnes.map(c => `<option>${esc(c)}</option>`).join('');
+  $('mCarne').innerHTML = CI.cardapioDo(C, $('dia').value).carnes.map(c => `<option>${esc(c)}</option>`).join('');
+  $('nt').textContent = 'Pedido por telefone · ' + CI.fmtDia($('dia').value);
   mItens = []; mDes(); $('dNovo').classList.add('on');
 };
 const mDes = () => $('mItens').innerHTML = mItens.map(i => `<li>${i.q}x ${i.tam} · ${esc(i.carne)} · ${brl(i.q * i.preco)}</li>`).join('') || '<li class="muted">Nenhuma marmita ainda</li>';
-$('mAdd').onclick = () => { const P = CI.precos(C), t = $('mTam').value; mItens.push({ q: Math.max(1, +$('mQ').value || 1), tam: t, carne: $('mCarne').value, sem: [], preco: P[t] }); $('mQ').value = 1; mDes() };
+$('mAdd').onclick = () => { const P = CI.precos(C, $('dia').value), t = $('mTam').value; mItens.push({ q: Math.max(1, +$('mQ').value || 1), tam: t, carne: $('mCarne').value, sem: [], preco: P[t] }); $('mQ').value = 1; mDes() };
 $('fNovo').onsubmit = e => {
   e.preventDefault();
   if (!mItens.length) return toast('Coloque pelo menos uma marmita');
   const reg = C.regioes.find(r => r.n === $('mReg').value) || {};
-  peds.push({ id: CI.novoId(), criado: Date.now(), nome: $('mNome').value.trim(), tel: $('mTel').value.trim(), regiao: $('mReg').value, end: $('mEnd').value.trim(),
+  peds.push({ id: CI.novoId(), criado: Date.now(), entrega: $('dia').value, nome: $('mNome').value.trim(), tel: $('mTel').value.trim(), regiao: $('mReg').value, end: $('mEnd').value.trim(),
     horario: $('mHor').value, itens: mItens, taxa: reg.t || 0, pag: $('mPag').value, obs: $('mObs').value.trim(), pago: false, status: 'novo' });
-  salva(); $('fNovo').reset(); $('dNovo').classList.remove('on'); $('dia').value = CI.hoje(); desenha(); toast('Pedido salvo');
+  salva(); $('fNovo').reset(); $('dNovo').classList.remove('on'); desenha(); toast('Pedido salvo');
 };
 
 /* produção */
 function producao(D) {
   D = D.filter(p => p.status !== 'cancelado');
-  const carnes = [...new Set([...C.carnes, ...D.flatMap(p => p.itens.map(i => i.carne))])];
+  const carnes = [...new Set([...CI.cardapioDo(C, $('dia').value).carnes, ...D.flatMap(p => p.itens.map(i => i.carne))])];
   const n = (c, t) => D.reduce((s, p) => s + p.itens.filter(i => i.carne === c && (!t || i.tam === t)).reduce((a, i) => a + i.q, 0), 0);
   $('tProd').innerHTML = `<thead><tr><th>Carne</th><th class="n">P</th><th class="n">G</th><th class="n">Total</th></tr></thead><tbody>` +
     carnes.map(c => `<tr><td>${esc(c)}</td><td class="n">${n(c, 'P')}</td><td class="n">${n(c, 'G')}</td><td class="n big">${n(c)}</td></tr>`).join('') + '</tbody>';
@@ -268,8 +275,16 @@ function producao(D) {
 
 /* cardápio */
 const v2 = n => String(n).replace('.', ',');
+const SEM = [1, 2, 3, 4, 5];
+$('semana').innerHTML = SEM.map(d => `<fieldset data-d="${d}"><legend>${CI.DIAS[d][0].toUpperCase() + CI.DIAS[d].slice(1)}</legend>
+  <label class="f">Carnes<textarea id="sC${d}" rows="4"></textarea></label>
+  <label class="f">Acompanhamentos<textarea id="sA${d}" rows="4"></textarea></label></fieldset>`).join('');
+const diaSemana = d => (C.semana || {})[d] && C.semana[d].carnes?.length ? C.semana[d] : { carnes: C.carnes, acomp: C.acomp };
+$('repete').onclick = () => { SEM.slice(1).forEach(d => { $('sC' + d).value = $('sC1').value; $('sA' + d).value = $('sA1').value }); toast('Copiado. Agora é só salvar') };
 function preenche() {
-  $('cCarnes').value = C.carnes.join('\n'); $('cAcomp').value = C.acomp.join('\n');
+  const hojeDS = CI.data(CI.diaEntrega()).getDay();
+  SEM.forEach(d => { const m = diaSemana(d); $('sC' + d).value = m.carnes.join('\n'); $('sA' + d).value = (m.acomp || C.acomp).join('\n');
+    document.querySelector(`fieldset[data-d="${d}"]`).classList.toggle('hoje', d === hojeDS) });
   $('cP').value = v2(C.precos.P); $('cG').value = v2(C.precos.G);
   $('nP').value = v2(C.novosPrecos?.P ?? ''); $('nG').value = v2(C.novosPrecos?.G ?? ''); $('nD').value = C.novosPrecos?.desde || '';
   $('cReg').value = C.regioes.map(r => `${r.n}; ${v2(r.t)}`).join('\n'); $('cHor').value = C.horarios.join('\n');
@@ -280,14 +295,17 @@ function preenche() {
 const linhas = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
 $('salvar').onclick = () => {
   const novo = {
-    carnes: linhas('cCarnes'), acomp: linhas('cAcomp'),
+    semana: Object.fromEntries(SEM.map(d => [d, { carnes: linhas('sC' + d), acomp: linhas('sA' + d) }])),
+    carnes: linhas('sC1'), acomp: linhas('sA1'),
     precos: { P: CI.num($('cP').value), G: CI.num($('cG').value) },
     novosPrecos: $('nD').value ? { P: CI.num($('nP').value), G: CI.num($('nG').value), desde: $('nD').value } : null,
     regioes: linhas('cReg').map(l => { const [n, t] = l.split(';'); return { n: n.trim(), t: CI.num(t || 0) } }),
     horarios: linhas('cHor'), aceitaNaEntrega: $('cEnt').checked,
     pixChave: $('cChave').value.trim(), pixNome: $('cNome').value.trim(), pixCidade: $('cCid').value.trim(), whatsapp: $('cZap').value.replace(/\D/g, '')
   };
-  if (!novo.carnes.length || !novo.precos.P || !novo.precos.G) return toast('Confira as carnes e os preços');
+  const falta = SEM.find(d => !novo.semana[d].carnes.length);
+  if (falta) return toast('Falta a carne de ' + CI.DIAS[falta]);
+  if (!novo.precos.P || !novo.precos.G) return toast('Confira os preços');
   CI.ls.set('ci.cfg', novo); C = CI.cfg(); preenche(); desenha(); toast('Cardápio salvo');
 };
 $('padrao').onclick = () => { CI.ls.set('ci.cfg', {}); C = CI.cfg(); preenche(); toast('Cardápio padrão de volta') };
@@ -301,7 +319,7 @@ $('bkRest').onclick = () => {
   catch { toast('Esse texto não é um backup válido') }
 };
 
-$('dia').value = CI.hoje(); $('dia').onchange = desenha;
+$('dia').value = CI.diaEntrega(); $('dia').onchange = desenha;
 preenche(); desenha();
 }
 </script>
