@@ -71,6 +71,15 @@ aside.sac{position:sticky;top:16px;background:var(--card);border:3px solid var(-
 .tot{display:flex;justify-content:space-between;font:800 26px "Baloo 2",sans-serif;margin:12px 0}
 .linha{display:flex;justify-content:space-between;color:var(--mute)}
 .sac form{display:grid;gap:10px}
+.campos{display:grid;gap:10px}
+.campos[hidden]{display:none}
+.lembra{font-size:13px;margin:0}
+.salvo{display:flex;gap:12px;align-items:center;justify-content:space-between;border:2px solid var(--g);background:light-dark(#e3f6ea,#123d25);border-radius:16px;padding:12px 14px}
+.salvo[hidden]{display:none}
+.salvo small{display:block;color:var(--mute);font-weight:700}
+.salvo b{display:block;font-size:17px}
+.salvo span{display:block;font-size:15px}
+.salvo button{min-height:40px;padding:4px 14px;font-size:15px;flex:none}
 .pags{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pags .tile{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;min-height:50px;font-weight:800;background:var(--bg)}
 .pags .tile:has(input:checked){border-color:var(--r);background:var(--soft)}
@@ -122,12 +131,19 @@ footer h2{color:var(--y)}
       <h2>Sua sacola</h2>
       <ul id="itens"></ul>
       <form id="fp" autocomplete="on">
-        <div class="grid2">
-          <label class="f">Seu nome<input id="nome" name="name" autocomplete="name" required></label>
-          <label class="f">WhatsApp<input id="tel" name="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(61) 9 0000-0000" required></label>
+        <div class="salvo" id="salvo" hidden>
+          <div><small>Entregar para</small><b id="sNome"></b><span id="sEnd"></span><span id="sTel"></span></div>
+          <button type="button" id="alterar">Alterar</button>
         </div>
-        <label class="f">Região<select id="regiao" required></select></label>
-        <label class="f">Endereço<input id="end" autocomplete="street-address" placeholder="Quadra, bloco, apartamento" required></label>
+        <div id="campos" class="campos">
+          <div class="grid2">
+            <label class="f">Seu nome<input id="nome" name="name" autocomplete="name" required></label>
+            <label class="f">WhatsApp<input id="tel" name="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(61) 9 0000-0000" required></label>
+          </div>
+          <label class="f">Região<select id="regiao" required></select></label>
+          <label class="f">Endereço<input id="end" name="street-address" autocomplete="street-address" placeholder="Quadra, bloco, apartamento" required></label>
+          <p class="muted lembra">Seus dados ficam guardados neste celular para os próximos pedidos.</p>
+        </div>
         <label class="f">Horário de entrega<select id="horario"></select></label>
         <label class="f">Observação <span>opcional</span><input id="obs" placeholder="Ex.: interfone com defeito, sem cebola"></label>
         <div class="pags" id="pags"></div>
@@ -226,13 +242,26 @@ $('add').onclick = () => {
 };
 $('itens').onclick = e => { const k = e.target.dataset?.k; if (k != null) { sac.splice(+k, 1); desenha() } };
 
+/* dados do cliente: guardados neste aparelho e salvos enquanto digita */
+const CAMPOS = ['nome', 'tel', 'regiao', 'end', 'horario'];
 const cli = CI.ls.get('ci.cliente', {});
-['nome', 'tel', 'regiao', 'end'].forEach(k => { if (cli[k]) $(k).value = cli[k] });
+CAMPOS.forEach(k => { if (cli[k]) $(k).value = cli[k] });
+if (!$('horario').value) $('horario').selectedIndex = 0;
+const guardaCli = () => CI.ls.set('ci.cliente', Object.fromEntries(CAMPOS.map(k => [k, $(k).value])));
+CAMPOS.forEach(k => $(k).addEventListener(k === 'regiao' || k === 'horario' ? 'change' : 'input', guardaCli));
+const completo = () => ['nome', 'tel', 'regiao', 'end'].every(k => $(k).value.trim()) && $('fp').querySelectorAll('#campos :invalid').length === 0;
+function resumoCli(mostrar) {
+  const ok = mostrar && completo();
+  $('salvo').hidden = !ok; $('campos').hidden = ok;
+  if (ok) { $('sNome').textContent = $('nome').value; $('sEnd').textContent = $('regiao').value + ' · ' + $('end').value; $('sTel').textContent = $('tel').value }
+}
+$('alterar').onclick = () => { resumoCli(false); $('nome').focus() };
+resumoCli(true);
 
 $('fp').onsubmit = e => {
   e.preventDefault();
   if (!sac.length) return;
-  CI.ls.set('ci.cliente', { nome: $('nome').value, tel: $('tel').value, regiao: $('regiao').value, end: $('end').value });
+  guardaCli(); resumoCli(true);
   pedido = { id: CI.novoId(), criado: Date.now(), entrega: DIA, nome: $('nome').value.trim(), tel: $('tel').value.trim(), regiao: $('regiao').value,
     end: $('end').value.trim(), horario: $('horario').value, itens: sac, taxa: taxa(), pag: sel('pag'), obs: $('obs').value.trim() };
   const tot = CI.total(pedido), msg = CI.mensagem(pedido, PAINEL);
