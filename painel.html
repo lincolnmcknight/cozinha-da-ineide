@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel da Ineide</title>
+<meta name="claude:search" content="Painel de gestão de pedidos de marmitas: importa pedidos colados do WhatsApp, acompanha o status de preparo e entrega, confirma pagamentos Pix e gera cobrança com QR Code. Mostra a produção do dia por carne e tamanho e permite editar cardápio, preços e regiões. Visual amarelo, vermelho e marrom, estilo quadro de pedidos de cozinha.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.top{background:#2a1a12;color:#fbeedd;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:12px}
+.top img{width:58px;height:58px;border-radius:50%;background:var(--y);object-fit:cover;object-position:50% 10%}
+.top h1{font-size:28px;margin:0;color:var(--y)}
+.top nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.top nav button{background:transparent;color:#fbeedd;border-color:#6e5a4c;min-height:40px;padding:6px 14px}
+.top nav button[aria-current]{background:var(--y);color:#2a1a12;border-color:var(--y)}
+.kpis{background:var(--y);color:#2a1a12;padding-block:18px}
+.kpis .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;align-items:end}
+.kpi b{display:block;font:800 clamp(30px,4vw,42px)/1 "Baloo 2",sans-serif}
+.kpi span{font-weight:700}
+.kpi.dest b{color:var(--rd)}
+.barra{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:16px}
+.barra label.f{width:auto}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.filtros button{min-height:38px;padding:4px 14px;border-width:1px}
+.filtros button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:8px;align-content:start}
+.card.novo{border-color:var(--r)}
+.card header{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.card h3{margin:0}
+.card ul{margin:0;padding-left:18px}
+.card .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.card .acts>*{min-height:40px;padding:6px 12px;font-size:15px}
+.st{font-weight:800;font-size:13px;border-radius:99px;padding:2px 10px;background:var(--soft)}
+.vazio{border:3px dashed var(--line);border-radius:22px;padding:28px;text-align:center}
+.vazio img{width:120px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.big{font:800 22px "Baloo 2",sans-serif}
+.scroll{overflow-x:auto}
+section[hidden]{display:none}
+.itnovo{display:grid;grid-template-columns:70px 70px minmax(0,1fr) auto;gap:6px}
+#mItens li{margin:4px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="top band">
+  <img src="ineide.svg" alt="">
+  <h1>Painel da Ineide</h1>
+  <nav id="abas"><button data-a="pedidos" aria-current="page">Pedidos</button><button data-a="producao">Produção</button><button data-a="cardapio">Cardápio e Pix</button><button data-a="backup">Backup</button></nav>
+</div>
+<div class="kpis band"><div class="wrap">
+  <label class="f" style="color:#2a1a12">Dia<input type="date" id="dia"></label>
+  <div class="kpi"><b id="kPed">0</b><span>pedidos</span></div>
+  <div class="kpi"><b id="kMar">0</b><span>marmitas</span></div>
+  <div class="kpi"><b id="kRec">R$ 0</b><span>recebido</span></div>
+  <div class="kpi dest"><b id="kAb">R$ 0</b><span>a receber</span></div>
+</div></div>
+
+<main class="band"><div class="wrap">
+<section id="s-pedidos">
+  <div class="barra">
+    <label class="f" style="flex:1 1 320px">Colar pedido do WhatsApp<textarea id="cola" placeholder="Segure a mensagem do pedido no WhatsApp, copie e cole aqui"></textarea></label>
+    <button class="pri" id="importar">Importar pedido</button>
+    <button id="novo">Pedido por telefone</button>
+  </div>
+  <div class="filtros" id="filtros"></div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section id="s-producao" hidden>
+  <h2>O que preparar</h2>
+  <div class="scroll"><table id="tProd"></table></div>
+  <p id="semTxt" class="muted"></p>
+  <h2 style="margin-top:28px">Roteiro de entregas</h2>
+  <div class="scroll"><table class="stack" id="tEnt"></table></div>
+</section>
+
+<section id="s-cardapio" hidden>
+  <h2>Cardápio do dia</h2>
+  <div class="grid2">
+    <label class="f">Carnes <span>uma por linha</span><textarea id="cCarnes" rows="5"></textarea></label>
+    <label class="f">Acompanhamentos <span>um por linha</span><textarea id="cAcomp" rows="5"></textarea></label>
+  </div>
+  <h3 style="margin-top:20px">Preços</h3>
+  <div class="grid2">
+    <label class="f">Marmita P agora<input id="cP" inputmode="decimal"></label>
+    <label class="f">Marmita G agora<input id="cG" inputmode="decimal"></label>
+    <label class="f">Novo preço P<input id="nP" inputmode="decimal"></label>
+    <label class="f">Novo preço G<input id="nG" inputmode="decimal"></label>
+    <label class="f">Novos preços valem a partir de<input type="date" id="nD"></label>
+  </div>
+  <h3 style="margin-top:20px">Entrega</h3>
+  <div class="grid2">
+    <label class="f">Regiões e taxa <span>uma por linha: Nome; taxa</span><textarea id="cReg" rows="5"></textarea></label>
+    <label class="f">Horários <span>um por linha</span><textarea id="cHor" rows="5"></textarea></label>
+  </div>
+  <label class="op" style="margin-top:12px;max-width:420px"><input type="checkbox" id="cEnt">Aceitar pagamento na entrega</label>
+  <h3 style="margin-top:20px">Pix e WhatsApp</h3>
+  <div class="grid2">
+    <label class="f">Chave Pix<input id="cChave"></label>
+    <label class="f">Nome no Pix<input id="cNome"></label>
+    <label class="f">Cidade<input id="cCid"></label>
+    <label class="f">WhatsApp dos pedidos <span>com 55 e DDD</span><input id="cZap" inputmode="tel"></label>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+    <button class="pri" id="salvar">Salvar cardápio</button>
+    <button id="padrao">Voltar ao cardápio padrão</button>
+  </div>
+  <h3 style="margin-top:28px">Link para os clientes</h3>
+  <p class="muted">Depois de salvar, copie este link e mande no status ou nos grupos do WhatsApp. Ele leva o cardápio de hoje junto.</p>
+  <div class="copia" id="link"></div>
+  <button class="amar" id="copiaLink">Copiar link do cardápio</button>
+</section>
+
+<section id="s-backup" hidden>
+  <h2>Backup dos pedidos</h2>
+  <p class="muted">Os pedidos ficam guardados só neste aparelho. Copie o backup uma vez por semana e mande para você mesma no WhatsApp. Para passar para outro celular, cole o backup lá e toque em Restaurar.</p>
+  <textarea id="bk" rows="8"></textarea>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+    <button class="amar" id="bkCopia">Copiar backup</button>
+    <a class="btn" id="bkBaixa" download="pedidos-cozinha-da-ineide.json">Baixar arquivo</a>
+    <button id="bkRest">Restaurar do texto colado</button>
+  </div>
+</section>
+</div></main>
+
+<div class="dlg" id="dPix" role="dialog" aria-modal="true" aria-labelledby="pt"><div>
+  <h2 id="pt">Cobrar com Pix</h2><div id="pCorpo"></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+    <a class="btn ok" id="pZap" target="_blank" rel="noopener" style="flex:1">Mandar código ao cliente</a>
+    <button type="button" data-fecha>Fechar</button>
+  </div>
+</div></div>
+
+<div class="dlg" id="dNovo" role="dialog" aria-modal="true" aria-labelledby="nt"><div>
+  <h2 id="nt">Pedido por telefone</h2>
+  <form id="fNovo" style="display:grid;gap:10px">
+    <div class="grid2"><label class="f">Nome<input id="mNome" required></label><label class="f">Telefone<input id="mTel" type="tel"></label></div>
+    <div class="grid2"><label class="f">Região<select id="mReg"></select></label><label class="f">Horário<select id="mHor"></select></label></div>
+    <label class="f">Endereço<input id="mEnd"></label>
+    <div><b>Marmitas</b>
+      <div class="itnovo"><input id="mQ" type="number" min="1" value="1" aria-label="Quantidade"><select id="mTam" aria-label="Tamanho"><option>P</option><option>G</option></select><select id="mCarne" aria-label="Carne"></select><button type="button" id="mAdd">Pôr</button></div>
+      <ul id="mItens"></ul></div>
+    <label class="f">Pagamento<select id="mPag"><option value="pix">Pix</option><option value="entrega">Na entrega</option></select></label>
+    <label class="f">Observação<input id="mObs"></label>
+    <div style="display:flex;gap:10px"><button class="pri" type="submit" style="flex:1">Salvar pedido</button><button type="button" data-fecha>Cancelar</button></div>
+  </form>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="core.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), {esc, brl} = CI;
+let C = CI.cfg(), peds = CI.ls.get('ci.pedidos', []), filtro = 'todos', mItens = [], apagar = null;
+const ST = { novo: 'Novo', preparo: 'Em preparo', saiu: 'Saiu para entrega', entregue: 'Entregue' };
+const PROX = { novo: ['preparo', 'Começar preparo'], preparo: ['saiu', 'Saiu para entrega'], saiu: ['entregue', 'Entregue'] };
+const AVISO = {
+  novo: p => `Oi, ${p.nome}! Recebi seu pedido ${p.id}. Obrigada! 😊`,
+  preparo: p => `Oi, ${p.nome}! Seu pedido ${p.id} já está no fogo.`,
+  saiu: p => `Oi, ${p.nome}! Seu pedido ${p.id} saiu para entrega. Já já chega!`,
+  entregue: p => `Oi, ${p.nome}! Obrigada pela preferência. Bom almoço!`
+};
+const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); setTimeout(() => $('toast').classList.remove('on'), 2200) };
+const salva = () => CI.ls.set('ci.pedidos', peds) || toast('Não consegui salvar neste navegador');
+const copiar = (t, ok) => navigator.clipboard.writeText(t).then(() => toast(ok), () => toast('Não deu para copiar: segure o texto e copie'));
+const doDia = () => peds.filter(p => CI.dia(p.criado) === $('dia').value);
+
+/* abas */
+$('abas').onclick = e => { const a = e.target.dataset.a; if (!a) return;
+  document.querySelectorAll('#abas button').forEach(b => b.toggleAttribute('aria-current', b === e.target));
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== 's-' + a);
+  if (a === 'backup') { $('bk').value = JSON.stringify(peds); $('bkBaixa').href = URL.createObjectURL(new Blob([$('bk').value], { type: 'application/json' })) }
+};
+
+/* pedidos */
+function desenha() {
+  const D = doDia(), mar = D.reduce((s, p) => s + p.itens.reduce((a, i) => a + i.q, 0), 0);
+  const val = D.filter(p => p.status !== 'cancelado');
+  $('kPed').textContent = val.length; $('kMar').textContent = mar;
+  $('kRec').textContent = brl(val.filter(p => p.pago).reduce((s, p) => s + CI.total(p), 0));
+  $('kAb').textContent = brl(val.filter(p => !p.pago).reduce((s, p) => s + CI.total(p), 0));
+  const cont = k => D.filter(p => k === 'todos' || p.status === k).length;
+  $('filtros').innerHTML = ['todos', ...Object.keys(ST)].map(k => `<button data-f="${k}" aria-pressed="${filtro === k}">${k === 'todos' ? 'Todos' : ST[k]} (${cont(k)})</button>`).join('');
+  const L = D.filter(p => filtro === 'todos' || p.status === filtro).sort((a, b) => (a.status === 'entregue') - (b.status === 'entregue') || String(a.horario).localeCompare(String(b.horario)));
+  $('cards').innerHTML = L.length ? L.map(p => `<article class="card ${p.status}">
+    <header><h3>${esc(p.nome) || 'Sem nome'}</h3><span class="st">${ST[p.status]}</span></header>
+    <div class="muted">${esc(p.id)} · ${esc(p.horario)} · ${esc(p.regiao)}${p.end ? ' · ' + esc(p.end) : ''}</div>
+    <ul>${p.itens.map(i => `<li>${i.q}x ${i.tam} · ${esc(i.carne)}${i.sem.length ? ' <span class="muted">(sem ' + esc(i.sem.join(', ')) + ')</span>' : ''}</li>`).join('')}</ul>
+    ${p.obs ? `<div><b>Obs:</b> ${esc(p.obs)}</div>` : ''}
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="big">${brl(CI.total(p))}</span>
+      <span class="chip ${p.pago ? 'ok' : 'av'}">${p.pago ? 'Pago' : p.pag === 'pix' ? 'Aguardando Pix' : 'Paga na entrega'}</span></div>
+    <div class="acts">
+      ${p.pago ? `<button data-x="despagar" data-id="${esc(p.id)}">Desfazer pago</button>` : `<button class="ok" data-x="pagar" data-id="${esc(p.id)}">Recebi o pagamento</button><button data-x="cobrar" data-id="${esc(p.id)}">Cobrar Pix</button>`}
+      ${PROX[p.status] ? `<button class="amar" data-x="avanca" data-id="${esc(p.id)}">${PROX[p.status][1]}</button>` : ''}
+      ${p.tel ? `<a class="btn" target="_blank" rel="noopener" href="${esc(CI.wa(p.tel, AVISO[p.status](p)))}">Avisar no WhatsApp</a>` : ''}
+      <button data-x="apaga" data-id="${esc(p.id)}">${apagar === p.id ? 'Toque de novo para excluir' : 'Excluir'}</button>
+    </div></article>`).join('')
+    : `<div class="vazio"><img src="ineide.svg" alt=""><h3>Nenhum pedido ${filtro === 'todos' ? 'neste dia' : 'nesta etapa'}</h3><p class="muted">Quando chegar um pedido no WhatsApp, copie a mensagem e cole no campo acima.</p></div>`;
+  producao(D);
+}
+$('filtros').onclick = e => { if (e.target.dataset.f) { filtro = e.target.dataset.f; desenha() } };
+$('cards').onclick = e => {
+  const b = e.target.closest('button[data-x]'); if (!b) return;
+  const p = peds.find(x => x.id === b.dataset.id), x = b.dataset.x;
+  if (x === 'pagar') { p.pago = true; toast('Pagamento confirmado') }
+  if (x === 'despagar') p.pago = false;
+  if (x === 'avanca') p.status = PROX[p.status][0];
+  if (x === 'cobrar') return cobrar(p);
+  if (x === 'apaga') { if (apagar !== p.id) { apagar = p.id; return desenha() } peds = peds.filter(q => q !== p); toast('Pedido excluído') }
+  apagar = null; salva(); desenha();
+};
+$('importar').onclick = () => {
+  const p = CI.lerMensagem($('cola').value);
+  if (!p) return toast('Não achei as marmitas nessa mensagem');
+  const velho = peds.find(x => x.id === p.id);
+  if (velho) return toast(`O pedido ${p.id} já está no painel`);
+  peds.push(p); salva(); $('cola').value = ''; $('dia').value = CI.hoje(); filtro = 'todos'; desenha(); toast(`Pedido ${p.id} importado`);
+};
+function cobrar(p) {
+  const cod = CI.pix(C, CI.total(p), p.id);
+  $('pCorpo').innerHTML = `<p>${esc(p.nome)} · pedido ${esc(p.id)} · <b>${brl(CI.total(p))}</b></p><div class="qr">${CI.qrSvg(cod)}</div><div class="copia">${esc(cod)}</div><button class="amar" id="pCop" style="width:100%">Copiar código Pix</button>`;
+  $('pCop').onclick = () => copiar(cod, 'Código Pix copiado!');
+  $('pZap').href = CI.wa(p.tel || '', `Oi, ${p.nome}! Segue o Pix copia e cola do pedido ${p.id} (${brl(CI.total(p))}):\n\n${cod}`);
+  $('pZap').hidden = !p.tel;
+  $('dPix').classList.add('on');
+}
+document.querySelectorAll('[data-fecha]').forEach(b => b.onclick = () => b.closest('.dlg').classList.remove('on'));
+
+/* pedido por telefone */
+$('novo').onclick = () => {
+  $('mReg').innerHTML = C.regioes.map(r => `<option>${esc(r.n)}</option>`).join('');
+  $('mHor').innerHTML = C.horarios.map(h => `<option>${esc(h)}</option>`).join('');
+  $('mCarne').innerHTML = C.carnes.map(c => `<option>${esc(c)}</option>`).join('');
+  mItens = []; mDes(); $('dNovo').classList.add('on');
+};
+const mDes = () => $('mItens').innerHTML = mItens.map(i => `<li>${i.q}x ${i.tam} · ${esc(i.carne)} · ${brl(i.q * i.preco)}</li>`).join('') || '<li class="muted">Nenhuma marmita ainda</li>';
+$('mAdd').onclick = () => { const P = CI.precos(C), t = $('mTam').value; mItens.push({ q: Math.max(1, +$('mQ').value || 1), tam: t, carne: $('mCarne').value, sem: [], preco: P[t] }); $('mQ').value = 1; mDes() };
+$('fNovo').onsubmit = e => {
+  e.preventDefault();
+  if (!mItens.length) return toast('Coloque pelo menos uma marmita');
+  const reg = C.regioes.find(r => r.n === $('mReg').value) || {};
+  peds.push({ id: CI.novoId(), criado: Date.now(), nome: $('mNome').value.trim(), tel: $('mTel').value.trim(), regiao: $('mReg').value, end: $('mEnd').value.trim(),
+    horario: $('mHor').value, itens: mItens, taxa: reg.t || 0, pag: $('mPag').value, obs: $('mObs').value.trim(), pago: false, status: 'novo' });
+  salva(); $('fNovo').reset(); $('dNovo').classList.remove('on'); $('dia').value = CI.hoje(); desenha(); toast('Pedido salvo');
+};
+
+/* produção */
+function producao(D) {
+  D = D.filter(p => p.status !== 'cancelado');
+  const carnes = [...new Set([...C.carnes, ...D.flatMap(p => p.itens.map(i => i.carne))])];
+  const n = (c, t) => D.reduce((s, p) => s + p.itens.filter(i => i.carne === c && (!t || i.tam === t)).reduce((a, i) => a + i.q, 0), 0);
+  $('tProd').innerHTML = `<thead><tr><th>Carne</th><th class="n">P</th><th class="n">G</th><th class="n">Total</th></tr></thead><tbody>` +
+    carnes.map(c => `<tr><td>${esc(c)}</td><td class="n">${n(c, 'P')}</td><td class="n">${n(c, 'G')}</td><td class="n big">${n(c)}</td></tr>`).join('') + '</tbody>';
+  const sem = {}; D.forEach(p => p.itens.forEach(i => i.sem.forEach(s => sem[s] = (sem[s] || 0) + i.q)));
+  $('semTxt').textContent = Object.keys(sem).length ? 'Marmitas sem: ' + Object.entries(sem).map(([k, v]) => `${k} (${v})`).join(' · ') : 'Todas as marmitas vão completas.';
+  const E = [...D].sort((a, b) => String(a.horario).localeCompare(String(b.horario)) || a.regiao.localeCompare(b.regiao));
+  $('tEnt').innerHTML = `<thead><tr><th>Horário</th><th>Cliente</th><th>Endereço</th><th>Situação</th></tr></thead><tbody>` +
+    (E.map(p => `<tr><td>${esc(p.horario)}</td><td>${esc(p.nome)}</td><td>${esc(p.regiao)} · ${esc(p.end)}</td><td>${ST[p.status]} · ${p.pago ? 'pago' : 'falta pagar ' + brl(CI.total(p))}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Sem entregas neste dia</td></tr>') + '</tbody>';
+}
+
+/* cardápio */
+const v2 = n => String(n).replace('.', ',');
+function preenche() {
+  $('cCarnes').value = C.carnes.join('\n'); $('cAcomp').value = C.acomp.join('\n');
+  $('cP').value = v2(C.precos.P); $('cG').value = v2(C.precos.G);
+  $('nP').value = v2(C.novosPrecos?.P ?? ''); $('nG').value = v2(C.novosPrecos?.G ?? ''); $('nD').value = C.novosPrecos?.desde || '';
+  $('cReg').value = C.regioes.map(r => `${r.n}; ${v2(r.t)}`).join('\n'); $('cHor').value = C.horarios.join('\n');
+  $('cEnt').checked = !!C.aceitaNaEntrega;
+  $('cChave').value = C.pixChave; $('cNome').value = C.pixNome; $('cCid').value = C.pixCidade; $('cZap').value = C.whatsapp;
+  $('link').textContent = CI.linkCardapio(C, location.href.replace(/painel\.html.*$/, 'index.html'));
+}
+const linhas = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
+$('salvar').onclick = () => {
+  const novo = {
+    carnes: linhas('cCarnes'), acomp: linhas('cAcomp'),
+    precos: { P: CI.num($('cP').value), G: CI.num($('cG').value) },
+    novosPrecos: $('nD').value ? { P: CI.num($('nP').value), G: CI.num($('nG').value), desde: $('nD').value } : null,
+    regioes: linhas('cReg').map(l => { const [n, t] = l.split(';'); return { n: n.trim(), t: CI.num(t || 0) } }),
+    horarios: linhas('cHor'), aceitaNaEntrega: $('cEnt').checked,
+    pixChave: $('cChave').value.trim(), pixNome: $('cNome').value.trim(), pixCidade: $('cCid').value.trim(), whatsapp: $('cZap').value.replace(/\D/g, '')
+  };
+  if (!novo.carnes.length || !novo.precos.P || !novo.precos.G) return toast('Confira as carnes e os preços');
+  CI.ls.set('ci.cfg', novo); C = CI.cfg(); preenche(); desenha(); toast('Cardápio salvo');
+};
+$('padrao').onclick = () => { CI.ls.set('ci.cfg', {}); C = CI.cfg(); preenche(); toast('Cardápio padrão de volta') };
+$('copiaLink').onclick = () => copiar($('link').textContent, 'Link copiado! Cole no WhatsApp');
+
+/* backup */
+$('bkCopia').onclick = () => copiar($('bk').value, 'Backup copiado');
+$('bkRest').onclick = () => {
+  try { const d = JSON.parse($('bk').value); if (!Array.isArray(d)) throw 0;
+    const ids = new Set(peds.map(p => p.id)); d.forEach(p => { if (p && p.id && !ids.has(p.id)) peds.push(p) }); salva(); desenha(); toast(`${d.length} pedidos conferidos`) }
+  catch { toast('Esse texto não é um backup válido') }
+};
+
+$('dia').value = CI.hoje(); $('dia').onchange = desenha;
+preenche(); desenha();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

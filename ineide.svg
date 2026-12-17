@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" role="img" aria-label="Caricatura da Ineide sorrindo, de touca de chef e colher de pau">
+  <defs>
+    <clipPath id="face"><ellipse cx="200" cy="215" rx="92" ry="102"/></clipPath>
+  </defs>
+  <g stroke="#2a1a12" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- cabelo atrás -->
+    <g fill="#1b1210">
+      <ellipse cx="200" cy="160" rx="100" ry="78"/>
+      <circle cx="108" cy="208" r="30"/><circle cx="102" cy="168" r="33"/><circle cx="118" cy="128" r="35"/>
+      <circle cx="148" cy="98" r="35"/><circle cx="183" cy="84" r="35"/><circle cx="219" cy="84" r="35"/>
+      <circle cx="254" cy="98" r="35"/><circle cx="283" cy="128" r="35"/><circle cx="298" cy="168" r="33"/>
+      <circle cx="292" cy="208" r="30"/>
+    </g>
+    <!-- braço com colher -->
+    <line x1="298" y1="478" x2="330" y2="392" stroke-width="46"/>
+    <line x1="298" y1="478" x2="330" y2="392" stroke="#6b3f2a" stroke-width="38"/>
+    <path d="M338 382 L372 250" stroke-width="13"/>
+    <path d="M338 382 L372 250" stroke="#c98a4b" stroke-width="7"/>
+    <ellipse cx="376" cy="232" rx="19" ry="28" fill="#c98a4b" transform="rotate(14 376 232)"/>
+    <ellipse cx="379" cy="226" rx="7" ry="12" fill="#e3ad6e" stroke="none" transform="rotate(14 376 232)"/>
+    <rect x="312" y="398" width="40" height="16" rx="6" fill="#e0b23a" transform="rotate(20 332 406)"/>
+    <circle cx="331" cy="405" r="9" fill="#fff3c4" stroke-width="3"/>
+    <circle cx="336" cy="376" r="24" fill="#6b3f2a"/>
+    <path d="M322 368 Q336 360 350 368" fill="none" stroke-width="3"/>
+    <!-- blusa -->
+    <path d="M40 480 C44 404 104 372 160 362 L200 404 L240 362 C296 372 356 404 360 480 Z" fill="#ffffff"/>
+    <path d="M58 420 Q70 380 116 368 L128 404 Q96 410 72 432 Z" fill="#fff" />
+    <path d="M78 418 L96 384 M92 412 L108 378 M106 406 L118 374" fill="none" stroke-width="2.5"/>
+    <!-- pescoço -->
+    <path d="M174 296 L174 352 L200 404 L226 352 L226 296 Z" fill="#5e3524"/>
+    <path d="M196 386 Q200 378 204 386 Q206 398 200 402 Q194 398 196 386 Z" fill="#5e3524" stroke-width="3"/>
+    <!-- orelhas e brincos -->
+    <ellipse cx="108" cy="228" rx="15" ry="22" fill="#6b3f2a"/>
+    <ellipse cx="292" cy="228" rx="15" ry="22" fill="#6b3f2a"/>
+    <circle cx="106" cy="254" r="6" fill="#e0b23a" stroke-width="2.5"/>
+    <circle cx="294" cy="254" r="6" fill="#e0b23a" stroke-width="2.5"/>
+    <!-- rosto -->
+    <ellipse cx="200" cy="215" rx="92" ry="102" fill="#6b3f2a"/>
+    <g clip-path="url(#face)" stroke="none">
+      <ellipse cx="262" cy="230" rx="60" ry="110" fill="#5e3524"/>
+      <ellipse cx="160" cy="180" rx="30" ry="22" fill="#835039" opacity=".7"/>
+    </g>
+    <ellipse cx="200" cy="215" rx="92" ry="102" fill="none"/>
+    <!-- franja -->
+    <g fill="#1b1210">
+      <circle cx="132" cy="146" r="26"/><circle cx="164" cy="128" r="27"/><circle cx="200" cy="122" r="27"/>
+      <circle cx="236" cy="128" r="27"/><circle cx="268" cy="146" r="26"/>
+    </g>
+    <g fill="#3b2a24" stroke="none">
+      <circle cx="160" cy="118" r="6"/><circle cx="208" cy="110" r="6"/><circle cx="250" cy="126" r="5"/><circle cx="122" cy="120" r="5"/>
+    </g>
+    <!-- touca de chef -->
+    <g transform="rotate(14 250 70)" fill="#fff">
+      <path d="M206 84 C190 60 206 32 232 40 C240 16 280 16 288 40 C314 34 324 66 300 84 Z"/>
+      <rect x="204" y="76" width="100" height="26" rx="8"/>
+      <path d="M232 84 L234 60 M256 84 L256 54 M280 84 L278 60" fill="none" stroke-width="2.5"/>
+    </g>
+    <!-- sobrancelhas -->
+    <path d="M148 186 Q166 170 186 182" fill="none" stroke="#1b1210" stroke-width="7"/>
+    <path d="M214 182 Q234 170 252 186" fill="none" stroke="#1b1210" stroke-width="7"/>
+    <!-- olhos -->
+    <ellipse cx="168" cy="210" rx="14" ry="16" fill="#fff"/>
+    <ellipse cx="232" cy="210" rx="14" ry="16" fill="#fff"/>
+    <circle cx="171" cy="213" r="8" fill="#2a1a12" stroke="none"/>
+    <circle cx="229" cy="213" r="8" fill="#2a1a12" stroke="none"/>
+    <circle cx="174" cy="209" r="3" fill="#fff" stroke="none"/>
+    <circle cx="232" cy="209" r="3" fill="#fff" stroke="none"/>
+    <!-- bochechas -->
+    <circle cx="140" cy="256" r="17" fill="#d9645a" opacity=".5" stroke="none"/>
+    <circle cx="260" cy="256" r="17" fill="#d9645a" opacity=".5" stroke="none"/>
+    <!-- nariz -->
+    <path d="M190 226 Q180 252 194 256 Q200 260 206 256 Q220 252 210 226" fill="#5e3524" stroke-width="3.5"/>
+    <!-- boca -->
+    <path d="M146 266 Q200 330 254 266 Q200 282 146 266 Z" fill="#5a1e1a"/>
+    <path d="M156 270 Q200 284 244 270 L238 281 Q200 293 162 281 Z" fill="#fff" stroke-width="2.5"/>
+    <ellipse cx="200" cy="292" rx="18" ry="7" fill="#e06a5a" stroke="none"/>
+    <path d="M140 262 Q136 270 142 276 M260 262 Q264 270 258 276" fill="none" stroke-width="3"/>
+  </g>
+</svg>

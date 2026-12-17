@@ -1,0 +1,107 @@
+/* Cozinha da Ineide — núcleo compartilhado (cardápio, Pix, mensagens) */
+window.CI = (() => {
+  const DEF = {
+    nome: 'Cozinha da Ineide',
+    whatsapp: '5561983479765',
+    pixChave: '46354710000110',          // CNPJ 46.354.710/0001-10
+    pixNome: 'COZINHA DA INEIDE',
+    pixCidade: 'BRASILIA',
+    precos: { P: 17, G: 20 },
+    novosPrecos: { P: 20, G: 25, desde: '2027-01-01' },
+    acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Macarrão alho e óleo', 'Salada de cenoura com beterraba ralada'],
+    carnes: ['Frango frito', 'Costela cozida com mandioca', 'Estrogonofe de frango'],
+    regioes: [{ n: 'Sudoeste', t: 0 }, { n: 'Octogonal', t: 0 }, { n: 'Cruzeiro Velho', t: 0 }, { n: 'Cruzeiro Novo', t: 0 }],
+    horarios: ['11:00 – 11:30', '11:30 – 12:00', '12:00 – 12:30', '12:30 – 13:00', '13:00 – 13:30'],
+    aceitaNaEntrega: true
+  };
+
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch { return false } }
+  };
+
+  const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+
+  function cfgDoLink() {
+    const m = location.hash.match(/^#c=([\w-]+)/);
+    if (!m) return null;
+    try { return JSON.parse(b64d(m[1])) } catch { return null }
+  }
+  function cfg() { return Object.assign({}, DEF, ls.get('ci.cfg', {}), cfgDoLink() || {}) }
+  function linkCardapio(c, base) {
+    const { carnes, acomp, precos, novosPrecos, regioes, horarios, aceitaNaEntrega } = c;
+    return base.split('#')[0] + '#c=' + b64e(JSON.stringify({ carnes, acomp, precos, novosPrecos, regioes, horarios, aceitaNaEntrega }));
+  }
+
+  const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
+  const dia = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
+  const precos = c => (c.novosPrecos && c.novosPrecos.desde && hoje() >= c.novosPrecos.desde) ? c.novosPrecos : c.precos;
+  const brl = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const num = s => Number(String(s).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const novoId = () => 'CI' + Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[^A-Z0-9]/g, '7');
+
+  /* ---------- Pix (BR Code estático, padrão do Banco Central) ---------- */
+  const semAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase();
+  const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  function crc16(s) {
+    let c = 0xFFFF;
+    for (let i = 0; i < s.length; i++) {
+      c ^= s.charCodeAt(i) << 8;
+      for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF;
+    }
+    return c.toString(16).toUpperCase().padStart(4, '0');
+  }
+  function pix(c, valor, txid) {
+    const p = tlv('00', '01')
+      + tlv('26', tlv('00', 'br.gov.bcb.pix') + tlv('01', c.pixChave))
+      + tlv('52', '0000') + tlv('53', '986')
+      + (valor > 0 ? tlv('54', valor.toFixed(2)) : '')
+      + tlv('58', 'BR')
+      + tlv('59', semAcento(c.pixNome).slice(0, 25))
+      + tlv('60', semAcento(c.pixCidade).slice(0, 15))
+      + tlv('62', tlv('05', (String(txid || '***').replace(/[^A-Za-z0-9]/g, '') || '***').slice(0, 25)))
+      + '6304';
+    return p + crc16(p);
+  }
+  function qrSvg(texto) {
+    if (typeof qrcode !== 'function') return '<p class="qrerro">QR Code indisponível sem internet. Use o Pix copia e cola abaixo.</p>';
+    const q = qrcode(0, 'M'); q.addData(texto); q.make();
+    return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  }
+
+  /* ---------- Mensagem do pedido (WhatsApp) ---------- */
+  const subtotal = p => p.itens.reduce((s, i) => s + i.q * i.preco, 0);
+  const total = p => subtotal(p) + (p.taxa || 0);
+  function mensagem(p) {
+    const L = [`*Pedido ${p.id} · Cozinha da Ineide*`, `Nome: ${p.nome}`, `Telefone: ${p.tel}`,
+      `Entrega: ${p.regiao} · ${p.end}`, `Horário: ${p.horario}`, 'Itens:'];
+    p.itens.forEach(i => L.push(`- ${i.q}x Marmita ${i.tam} · ${i.carne}${i.sem.length ? ' · sem ' + i.sem.join(', ') : ''} · ${brl(i.q * i.preco)}`));
+    L.push(`Taxa de entrega: ${brl(p.taxa || 0)}`, `Total: ${brl(total(p))}`,
+      `Pagamento: ${p.pag === 'pix' ? 'Pix (envio o comprovante aqui)' : 'Na entrega'}`);
+    if (p.obs) L.push(`Obs: ${p.obs}`);
+    return L.join('\n');
+  }
+  function lerMensagem(txt) {
+    const t = txt.replace(/\r/g, '').replace(/\*/g, '');
+    const id = (t.match(/Pedido\s+([A-Z0-9]{3,12})/) || [])[1];
+    const campo = k => ((t.match(new RegExp('^\\s*' + k + ':\\s*(.*)$', 'mi')) || [])[1] || '').trim();
+    const itens = [];
+    t.split('\n').forEach(l => {
+      const m = l.match(/^\s*[-•]\s*(\d+)x\s+Marmita\s+([PG])\s+·\s+(.+?)(?:\s+·\s+sem\s+(.+?))?\s+·\s+R\$\s*([\d.,]+)\s*$/);
+      if (m) { const q = +m[1]; itens.push({ q, tam: m[2], carne: m[3], sem: m[4] ? m[4].split(/,\s*/) : [], preco: num(m[5]) / q }) }
+    });
+    if (!itens.length) return null;
+    const ent = campo('Entrega'), k = ent.indexOf(' · ');
+    return {
+      id: id || novoId(), criado: Date.now(), nome: campo('Nome'), tel: campo('Telefone'),
+      regiao: k < 0 ? ent : ent.slice(0, k), end: k < 0 ? '' : ent.slice(k + 3), horario: campo('Horário'),
+      itens, taxa: num(campo('Taxa de entrega')), pag: /entrega/i.test(campo('Pagamento')) ? 'entrega' : 'pix',
+      obs: campo('Obs'), pago: false, status: 'novo'
+    };
+  }
+  const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
+
+  return { DEF, ls, cfg, linkCardapio, hoje, dia, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, wa };
+})();

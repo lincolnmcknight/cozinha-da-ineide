@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cozinha da Ineide</title>
+<meta name="claude:search" content="Página de pedidos de marmitas caseiras: o cliente escolhe tamanho, carne e acompanhamentos, coloca na sacola, informa o endereço e paga com Pix por QR Code ou copia e cola. O pedido é enviado pronto pelo WhatsApp. Visual amarelo e vermelho com caricatura de cozinheira, estilo cardápio de delivery.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+header.band{background:var(--y);color:#2a1a12;padding-bottom:0;overflow:hidden}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:end}
+header h1{font-size:clamp(44px,8vw,84px);letter-spacing:-.01em;margin:0}
+header h1 small{display:block;font-size:.42em;font-weight:700;color:var(--rd)}
+header p{font-size:18px;max-width:34em;margin:.6em 0}
+.hero{position:relative;align-self:end}
+.hero::before{content:"";position:absolute;left:8%;right:8%;bottom:-30%;aspect-ratio:1;border-radius:50%;background:var(--r)}
+.hero img{position:relative;display:block;width:100%;max-width:420px;margin:0 auto}
+.areas{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 28px}
+.areas span{background:#2a1a12;color:var(--y);font-weight:800;border-radius:99px;padding:4px 12px;font-size:14px}
+.aviso{background:var(--r);color:#fff;font-weight:700;text-align:center;padding:10px 16px}
+main .wrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.passo{margin-bottom:26px}
+.passo h3 b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--r);color:#fff;font-size:16px;margin-right:8px;vertical-align:2px}
+.ops{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))}
+label.op{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:16px;padding:12px 14px;cursor:pointer;background:var(--card);font-weight:700;min-height:56px}
+label.op input{width:22px;height:22px;min-height:0;accent-color:var(--r);flex:none}
+label.op:has(input:checked){border-color:var(--r);background:var(--soft)}
+label.op em{margin-left:auto;font-style:normal;color:var(--rd);font-weight:800;white-space:nowrap}
+.tam label.op{font-size:20px;font-family:"Baloo 2",Nunito,sans-serif}
+.qtd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.qtd output{font:800 24px "Baloo 2",sans-serif;min-width:2ch;text-align:center}
+.qtd button{width:48px;padding:0}
+aside.sac{position:sticky;top:16px;background:var(--card);border:3px solid var(--ink);border-radius:24px;padding:20px}
+.sac ul{list-style:none;padding:0;margin:0 0 12px}
+.sac li{display:flex;gap:10px;justify-content:space-between;align-items:start;padding:10px 0;border-bottom:1px dashed var(--line)}
+.sac li small{display:block;color:var(--mute)}
+.sac li button{min-height:36px;padding:4px 10px;font-size:14px;border-width:1px}
+.vazio{text-align:center;color:var(--mute);padding:18px 0}
+.tot{display:flex;justify-content:space-between;font:800 26px "Baloo 2",sans-serif;margin:12px 0}
+.linha{display:flex;justify-content:space-between;color:var(--mute)}
+.sac form{display:grid;gap:10px}
+footer.band{background:#2a1a12;color:#fbeedd}
+footer .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:24px}
+footer h2{color:var(--y)}
+.passos{counter-reset:p;list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+.passos li{counter-increment:p;display:flex;gap:10px;align-items:start}
+.passos li::before{content:counter(p);flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--y);color:#2a1a12;font-weight:800}
+@media(max-width:820px){main .wrap{grid-template-columns:minmax(0,1fr)}aside.sac{position:static}header .wrap{grid-template-columns:minmax(0,1fr)}.hero img{max-width:300px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <h1><small>Marmitas caseiras</small>Cozinha da Ineide</h1>
+      <p>Comida de casa, feita na hora e entregue quentinha. Monte sua marmita, pague com Pix e o pedido chega pronto no WhatsApp da Ineide.</p>
+      <div class="areas" id="areas"></div>
+    </div>
+    <div class="hero"><img src="ineide.svg" alt="Caricatura da Ineide, de touca de chef e colher de pau"></div>
+  </div>
+</header>
+<div class="aviso" id="aviso" hidden></div>
+
+<main class="band">
+  <div class="wrap">
+    <section>
+      <h2>Monte sua marmita</h2>
+      <div class="passo tam"><h3><b>1</b>Tamanho</h3><div class="ops" id="tams"></div></div>
+      <div class="passo"><h3><b>2</b>Carne</h3><div class="ops" id="carnes"></div></div>
+      <div class="passo"><h3><b>3</b>Acompanhamentos <span class="muted" style="font:600 15px Nunito,sans-serif">desmarque o que não quiser</span></h3><div class="ops" id="acomps"></div></div>
+      <div class="passo"><h3><b>4</b>Quantidade</h3>
+        <div class="qtd"><button type="button" id="menos" aria-label="Diminuir">−</button><output id="q">1</output><button type="button" id="mais" aria-label="Aumentar">+</button>
+        <button type="button" class="pri" id="add" style="margin-left:auto">Colocar na sacola · <span id="addv"></span></button></div>
+      </div>
+    </section>
+
+    <aside class="sac" id="sacola">
+      <h2>Sua sacola</h2>
+      <ul id="itens"></ul>
+      <form id="fp" autocomplete="on">
+        <div class="grid2">
+          <label class="f">Seu nome<input id="nome" name="name" autocomplete="name" required></label>
+          <label class="f">WhatsApp<input id="tel" name="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="(61) 9 0000-0000" required></label>
+        </div>
+        <label class="f">Região<select id="regiao" required></select></label>
+        <label class="f">Endereço<input id="end" autocomplete="street-address" placeholder="Quadra, bloco, apartamento" required></label>
+        <label class="f">Horário de entrega<select id="horario"></select></label>
+        <label class="f">Observação <span>opcional</span><input id="obs" placeholder="Ex.: interfone com defeito, sem cebola"></label>
+        <div class="ops" id="pags"></div>
+        <div class="linha"><span>Marmitas</span><span id="vsub"></span></div>
+        <div class="linha"><span>Entrega</span><span id="vtaxa"></span></div>
+        <div class="tot"><span>Total</span><span id="vtot"></span></div>
+        <button class="pri" id="fin" type="submit">Finalizar pedido</button>
+      </form>
+    </aside>
+  </div>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <div><h2>Obrigada pela preferência!</h2><p>Pedidos pelo WhatsApp <b>(61) 98347-9765</b>.</p></div>
+    <div><h3>Como funciona</h3><ol class="passos"><li>Monte a marmita e coloque na sacola.</li><li>Pague com Pix pelo QR Code ou copia e cola.</li><li>Toque em enviar: o pedido abre pronto no WhatsApp. Mande o comprovante junto.</li></ol></div>
+    <div><h3>Pix</h3><p>Chave CNPJ<br><b>46.354.710/0001-10</b><br>Cozinha da Ineide</p></div>
+  </div>
+</footer>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><div>
+  <h2 id="dt">Quase lá!</h2>
+  <div id="dcorpo"></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+    <a class="btn ok" id="enviar" target="_blank" rel="noopener" style="flex:1">Enviar pedido no WhatsApp</a>
+    <button type="button" id="fechar">Voltar</button>
+  </div>
+  <p class="muted" style="font-size:14px;margin:10px 0 0">Se o WhatsApp não abrir, copie o pedido e mande para (61) 98347-9765. <button type="button" id="copiaPed" style="min-height:36px;padding:4px 10px;font-size:14px">Copiar pedido</button></p>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="core.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), {esc, brl} = CI;
+const C = CI.cfg(), P = CI.precos(C);
+let sac = CI.ls.get('ci.sacola', []), q = 1, pedido = null;
+
+const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); setTimeout(() => $('toast').classList.remove('on'), 2200) };
+const op = (tipo, nome, val, txt, extra, chk) => `<label class="op"><input type="${tipo}" name="${nome}" value="${esc(val)}" ${chk ? 'checked' : ''}>${esc(txt)}${extra ? `<em>${esc(extra)}</em>` : ''}</label>`;
+
+$('areas').innerHTML = C.regioes.map(r => `<span>${esc(r.n)}</span>`).join('');
+if (C.novosPrecos && CI.hoje() < C.novosPrecos.desde) {
+  const [a, m, d] = C.novosPrecos.desde.split('-');
+  $('aviso').hidden = false;
+  $('aviso').textContent = `A partir de ${d}/${m}/${a} a marmita P passa a ${brl(C.novosPrecos.P)} e a G a ${brl(C.novosPrecos.G)}.`;
+}
+$('tams').innerHTML = op('radio', 'tam', 'P', 'Marmita P', brl(P.P), 1) + op('radio', 'tam', 'G', 'Marmita G', brl(P.G));
+$('carnes').innerHTML = C.carnes.map((c, i) => op('radio', 'carne', c, c, '', !i)).join('');
+$('acomps').innerHTML = C.acomp.map(a => op('checkbox', 'acomp', a, a, '', 1)).join('');
+$('regiao').innerHTML = '<option value="">Escolha…</option>' + C.regioes.map(r => `<option value="${esc(r.n)}">${esc(r.n)}${r.t ? ' (+ ' + brl(r.t) + ')' : ' (entrega grátis)'}</option>`).join('');
+$('horario').innerHTML = C.horarios.map(h => `<option>${esc(h)}</option>`).join('');
+$('pags').innerHTML = op('radio', 'pag', 'pix', 'Pix', 'QR Code', 1) + (C.aceitaNaEntrega ? op('radio', 'pag', 'entrega', 'Pagar na entrega', '') : '');
+
+const sel = n => document.querySelector(`input[name=${n}]:checked`)?.value;
+const precoAtual = () => P[sel('tam')] * q;
+const taxa = () => (C.regioes.find(r => r.n === $('regiao').value) || {}).t || 0;
+function addTxt() { $('q').textContent = q; $('addv').textContent = brl(precoAtual()) }
+
+function desenha() {
+  CI.ls.set('ci.sacola', sac);
+  $('itens').innerHTML = sac.length ? sac.map((i, k) => `<li><div><b>${i.q}x Marmita ${i.tam}</b> · ${esc(i.carne)}<small>${i.sem.length ? 'sem ' + esc(i.sem.join(', ')) : 'completa'}</small></div><div style="text-align:right"><b>${brl(i.q * i.preco)}</b><br><button type="button" data-k="${k}">Tirar</button></div></li>`).join('')
+    : '<li class="vazio">Sua sacola está vazia. Monte sua marmita ao lado.</li>';
+  const s = sac.reduce((t, i) => t + i.q * i.preco, 0), tx = sac.length ? taxa() : 0;
+  $('vsub').textContent = brl(s); $('vtaxa').textContent = tx ? brl(tx) : 'grátis'; $('vtot').textContent = brl(s + tx);
+  $('fin').disabled = !sac.length;
+}
+
+$('menos').onclick = () => { q = Math.max(1, q - 1); addTxt() };
+$('mais').onclick = () => { q = Math.min(20, q + 1); addTxt() };
+document.addEventListener('change', e => { if (e.target.name === 'tam') addTxt(); if (e.target.id === 'regiao') desenha() });
+$('add').onclick = () => {
+  const sem = [...document.querySelectorAll('input[name=acomp]:not(:checked)')].map(i => i.value);
+  sac.push({ q, tam: sel('tam'), carne: sel('carne'), sem, preco: P[sel('tam')] });
+  q = 1; addTxt(); desenha(); toast('Marmita na sacola!');
+  if (innerWidth < 820) $('sacola').scrollIntoView({ behavior: 'smooth' });
+};
+$('itens').onclick = e => { const k = e.target.dataset?.k; if (k != null) { sac.splice(+k, 1); desenha() } };
+
+const cli = CI.ls.get('ci.cliente', {});
+['nome', 'tel', 'regiao', 'end'].forEach(k => { if (cli[k]) $(k).value = cli[k] });
+
+$('fp').onsubmit = e => {
+  e.preventDefault();
+  if (!sac.length) return;
+  CI.ls.set('ci.cliente', { nome: $('nome').value, tel: $('tel').value, regiao: $('regiao').value, end: $('end').value });
+  pedido = { id: CI.novoId(), criado: Date.now(), nome: $('nome').value.trim(), tel: $('tel').value.trim(), regiao: $('regiao').value,
+    end: $('end').value.trim(), horario: $('horario').value, itens: sac, taxa: taxa(), pag: sel('pag'), obs: $('obs').value.trim() };
+  const tot = CI.total(pedido), msg = CI.mensagem(pedido);
+  if (pedido.pag === 'pix') {
+    const cod = CI.pix(C, tot, pedido.id);
+    $('dt').textContent = 'Pague com Pix';
+    $('dcorpo').innerHTML = `<p>Pedido <b>${esc(pedido.id)}</b> · total <b>${brl(tot)}</b></p>
+      <div class="qr">${CI.qrSvg(cod)}</div>
+      <p style="margin:12px 0 0"><b>Pix copia e cola</b></p><div class="copia" id="cod">${esc(cod)}</div>
+      <button type="button" class="amar" id="copiaPix" style="width:100%">Copiar código Pix</button>
+      <ol class="passos"><li>Abra o app do seu banco e pague pelo QR Code ou pelo código copiado.</li><li>Toque em <b>Enviar pedido no WhatsApp</b> e mande o comprovante na conversa.</li></ol>`;
+    $('copiaPix').onclick = () => copiar(cod, 'Código Pix copiado!');
+  } else {
+    $('dt').textContent = 'Confirme seu pedido';
+    $('dcorpo').innerHTML = `<p>Pedido <b>${esc(pedido.id)}</b> · total <b>${brl(tot)}</b>, pago na entrega.</p><div class="copia" style="white-space:pre-wrap">${esc(msg)}</div>`;
+  }
+  $('enviar').href = CI.wa(C.whatsapp, msg);
+  $('dlg').classList.add('on');
+};
+function copiar(t, ok) { navigator.clipboard.writeText(t).then(() => toast(ok), () => toast('Não deu para copiar: segure o texto e copie')) }
+$('copiaPed').onclick = () => pedido && copiar(CI.mensagem(pedido), 'Pedido copiado!');
+$('enviar').addEventListener('click', () => { setTimeout(() => { sac = []; desenha(); $('obs').value = ''; $('dlg').classList.remove('on'); toast('Pedido enviado. Obrigada!') }, 800) });
+$('fechar').onclick = () => $('dlg').classList.remove('on');
+addTxt(); desenha();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
