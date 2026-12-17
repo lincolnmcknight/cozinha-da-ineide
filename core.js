@@ -25,7 +25,8 @@ window.CI = (() => {
     },
     regioes: [{ n: 'Sudoeste', t: 0 }, { n: 'Octogonal', t: 0 }, { n: 'Cruzeiro Velho', t: 0 }, { n: 'Cruzeiro Novo', t: 0 }],
     horarios: ['11:00 – 11:30', '11:30 – 12:00', '12:00 – 12:30', '12:30 – 13:00', '13:00 – 13:30'],
-    aceitaNaEntrega: true
+    aceitaNaEntrega: true,
+    abre: '07:00', fecha: '11:00' // horário em que o site aceita pedidos (para entrega no mesmo dia)
   };
 
   const ls = {
@@ -85,8 +86,8 @@ window.CI = (() => {
     } catch { }
   }
   function linkCardapio(c, base) {
-    const { carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega } = c;
-    return base.split('#')[0] + '#c=' + b64e(JSON.stringify({ carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega }));
+    const { carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega, abre, fecha } = c;
+    return base.split('#')[0] + '#c=' + b64e(JSON.stringify({ carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega, abre, fecha }));
   }
 
   const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -99,6 +100,16 @@ window.CI = (() => {
   const util = s => { const w = data(s).getDay(); return w > 0 && w < 6 };
   // Dia da entrega: hoje se for dia útil; sábado e domingo passam para segunda.
   function diaEntrega() { const d = new Date(); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return iso(d) }
+  // Site do cliente: para qual dia é o pedido e se os pedidos estão abertos agora.
+  // Dia útil antes do encerramento: hoje (aberto a partir de "abre"). Depois disso, ou no fim de semana: próximo dia útil, fechado.
+  function janela(c, agora = new Date()) {
+    if (!c.abre || !c.fecha) return { dia: diaEntrega(), aberto: true };
+    const hm = String(agora.getHours()).padStart(2, '0') + ':' + String(agora.getMinutes()).padStart(2, '0');
+    const w = agora.getDay();
+    if (w > 0 && w < 6 && hm < c.fecha) return { dia: iso(agora), aberto: hm >= c.abre };
+    const d = new Date(agora); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6);
+    return { dia: iso(d), aberto: false };
+  }
   function cardapioDo(c, s) { const m = (c.semana || {})[data(s).getDay()]; return m && m.carnes && m.carnes.length ? { carnes: m.carnes, acomp: m.acomp || c.acomp } : { carnes: c.carnes, acomp: c.acomp } }
   const precos = (c, s) => (c.novosPrecos && c.novosPrecos.desde && (s || hoje()) >= c.novosPrecos.desde) ? c.novosPrecos : c.precos;
   const brl = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -190,5 +201,5 @@ window.CI = (() => {
   }
   const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
 
-  return { DEF, FB, ls, cfg, enviarNuvem, carregaNuvem, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
+  return { DEF, FB, ls, cfg, enviarNuvem, carregaNuvem, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
 })();

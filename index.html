@@ -182,7 +182,7 @@ footer h2{color:var(--y)}
 (async () => {
 await CI.carregaNuvem();
 const $ = id => document.getElementById(id), {esc, brl} = CI;
-const C = CI.cfg(), DIA = CI.diaEntrega(), M = CI.cardapioDo(C, DIA), P = CI.precos(C, DIA);
+const C = CI.cfg(), JAN = CI.janela(C), DIA = JAN.dia, M = CI.cardapioDo(C, DIA), P = CI.precos(C, DIA);
 let sac = CI.ls.get('ci.sacola', []), q = 1, pedido = null;
 const PAINEL = new URL('painel.html', location.href).href;
 // sacola de outro dia (cardápio diferente) é descartada
@@ -193,10 +193,17 @@ const radio = (nome, val, chk) => `<input type="radio" name="${nome}" value="${e
 
 $('areas').innerHTML = C.regioes.map(r => `<span>${esc(r.n)}</span>`).join('');
 $('diaTxt').textContent = 'Cardápio de ' + CI.fmtDia(DIA);
-if (DIA !== CI.hoje()) {
+// horário dos pedidos: fora dele o site mostra o cardápio, mas não deixa pedir
+const H = h => h.replace(/^0/, '').replace(':', 'h').replace(/h00$/, 'h');
+if (!JAN.aberto) {
+  const hj = DIA === CI.hoje(), w = new Date().getDay();
   $('fecha').hidden = false;
-  $('fecha').innerHTML = `Não fazemos entregas aos sábados e domingos. Já dá para encomendar para <b>${esc(CI.fmtDia(DIA))}</b>.`;
+  $('fecha').innerHTML = hj ? `Os pedidos de hoje abrem às <b>${H(C.abre)}</b> e vão até as <b>${H(C.fecha)}</b>.`
+    : `${w === 0 || w === 6 ? 'Não fazemos entregas aos sábados e domingos.' : 'Os pedidos de hoje já foram encerrados.'} Pedidos para <b>${esc(CI.fmtDia(DIA))}</b> das <b>${H(C.abre)}</b> às <b>${H(C.fecha)}</b>.`;
+  $('add').disabled = true; $('add').innerHTML = `Pedidos a partir das ${H(C.abre)}`;
 }
+// se o horário virar com a página aberta, recarrega (a sacola do mesmo dia continua)
+setInterval(() => { const j = CI.janela(C); if (j.aberto !== JAN.aberto || j.dia !== DIA) location.reload() }, 30000);
 if (C.novosPrecos && DIA < C.novosPrecos.desde) {
   const [a, m, d] = C.novosPrecos.desde.split('-');
   $('aviso').hidden = false;
@@ -215,7 +222,7 @@ const sel = n => document.querySelector(`input[name=${n}]:checked`)?.value;
 const sem = () => [...document.querySelectorAll('input[name=acomp]:not(:checked)')].map(i => i.value);
 const taxa = () => (C.regioes.find(r => r.n === $('regiao').value) || {}).t || 0;
 function addTxt() {
-  $('q').textContent = q; $('addv').textContent = brl(P[sel('tam')] * q);
+  $('q').textContent = q; if ($('addv')) $('addv').textContent = brl(P[sel('tam')] * q);
   const s = sem();
   $('resumo').textContent = `${q}x Marmita ${sel('tam')} · ${sel('carne') || ''}${s.length ? ' · sem ' + s.join(', ') : ' · completa'}`;
 }
@@ -226,7 +233,7 @@ function desenha() {
     : '<li class="vazio">Sua sacola está vazia. Monte sua marmita e toque em Colocar na sacola.</li>';
   const s = sac.reduce((t, i) => t + i.q * i.preco, 0), tx = sac.length ? taxa() : 0, n = sac.reduce((t, i) => t + i.q, 0);
   $('vsub').textContent = brl(s); $('vtaxa').textContent = tx ? brl(tx) : 'grátis'; $('vtot').textContent = brl(s + tx);
-  $('fin').disabled = !sac.length;
+  $('fin').disabled = !sac.length || !JAN.aberto;
   $('flut').textContent = `Ver sacola · ${n} ${n === 1 ? 'marmita' : 'marmitas'} · ${brl(s + tx)}`;
   $('flut').classList.toggle('on', n > 0 && !sacVisivel);
 }
@@ -262,6 +269,7 @@ resumoCli(true);
 $('fp').onsubmit = e => {
   e.preventDefault();
   if (!sac.length) return;
+  if (!CI.janela(C).aberto) return location.reload();
   guardaCli(); resumoCli(true);
   pedido = { id: CI.novoId(), criado: Date.now(), entrega: DIA, nome: $('nome').value.trim(), tel: $('tel').value.trim(), regiao: $('regiao').value,
     end: $('end').value.trim(), horario: $('horario').value, itens: sac, taxa: taxa(), pag: sel('pag'), obs: $('obs').value.trim() };

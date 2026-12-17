@@ -115,6 +115,12 @@ section[hidden]{display:none}
     <label class="f">Horários <span>um por linha</span><textarea id="cHor" rows="5"></textarea></label>
   </div>
   <label class="op" style="margin-top:12px;max-width:420px"><input type="checkbox" id="cEnt">Aceitar pagamento na entrega</label>
+  <h3 style="margin-top:20px">Horário dos pedidos no site</h3>
+  <p class="muted">Fora desse horário o site mostra o cardápio, mas não deixa pedir. Os pedidos são sempre para entrega no mesmo dia.</p>
+  <div class="grid2">
+    <label class="f">Abrir os pedidos às<input type="time" id="cAbre" required></label>
+    <label class="f">Encerrar os pedidos às<input type="time" id="cFecha" required></label>
+  </div>
   <h3 style="margin-top:20px">Pix e WhatsApp</h3>
   <div class="grid2">
     <label class="f">Chave Pix<input id="cChave"></label>
@@ -313,7 +319,7 @@ function preenche() {
   $('cP').value = v2(C.precos.P); $('cG').value = v2(C.precos.G);
   $('nP').value = v2(C.novosPrecos?.P ?? ''); $('nG').value = v2(C.novosPrecos?.G ?? ''); $('nD').value = C.novosPrecos?.desde || '';
   $('cReg').value = C.regioes.map(r => `${r.n}; ${v2(r.t)}`).join('\n'); $('cHor').value = C.horarios.join('\n');
-  $('cEnt').checked = !!C.aceitaNaEntrega;
+  $('cEnt').checked = !!C.aceitaNaEntrega; $('cAbre').value = C.abre || ''; $('cFecha').value = C.fecha || '';
   $('cChave').value = C.pixChave; $('cNome').value = C.pixNome; $('cCid').value = C.pixCidade; $('cZap').value = C.whatsapp;
   $('link').textContent = location.href.replace(/painel\.html.*$/, '');
 }
@@ -325,12 +331,13 @@ $('salvar').onclick = () => {
     precos: { P: CI.num($('cP').value), G: CI.num($('cG').value) },
     novosPrecos: $('nD').value ? { P: CI.num($('nP').value), G: CI.num($('nG').value), desde: $('nD').value } : null,
     regioes: linhas('cReg').map(l => { const [n, t] = l.split(';'); return { n: n.trim(), t: CI.num(t || 0) } }),
-    horarios: linhas('cHor'), aceitaNaEntrega: $('cEnt').checked,
+    horarios: linhas('cHor'), aceitaNaEntrega: $('cEnt').checked, abre: $('cAbre').value, fecha: $('cFecha').value,
     pixChave: $('cChave').value.trim(), pixNome: $('cNome').value.trim(), pixCidade: $('cCid').value.trim(), whatsapp: $('cZap').value.replace(/\D/g, '')
   };
   const falta = SEM.find(d => !novo.semana[d].carnes.length);
   if (falta) return toast('Falta a carne de ' + CI.DIAS[falta]);
   if (!novo.precos.P || !novo.precos.G) return toast('Confira os preços');
+  if (!novo.abre || !novo.fecha || novo.abre >= novo.fecha) return toast('Confira o horário: abrir tem que ser antes de encerrar');
   CI.ls.set('ci.cfg', novo);
   if (!naNuvem()) { C = CI.cfg(); preenche(); desenha(); return toast('Salvo só neste aparelho. Entre com Google para o site mostrar o cardápio novo') }
   CI.ls.set('ci.cfgNuvem', novo); C = CI.cfg(); preenche(); desenha();
