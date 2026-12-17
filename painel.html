@@ -372,7 +372,11 @@ function conta() {
 }
 $('conta').onclick = e => {
   const c = e.target.dataset.c; if (!c) return;
-  if (c === 'entrar') NUVEM.entrar().catch(err => toast(/popup-closed|cancelled/.test(err.code || '') ? 'Login cancelado' : 'Não deu para entrar. Tente de novo'));
+  if (c === 'entrar') NUVEM.entrar().catch(err => {
+    const k = err.code || '';
+    toast(/popup-blocked/.test(k) ? 'O navegador bloqueou a janela de login. Permita pop-ups para este site e toque de novo'
+      : /popup-closed|cancelled/.test(k) ? 'Login cancelado' : 'Não deu para entrar (' + k + '). Tente de novo');
+  });
   if (c === 'sair') NUVEM.sair();
 };
 function ouvir() {
