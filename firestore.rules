@@ -1,0 +1,40 @@
+rules_version = '2';
+// Cozinha da Ineide — regras do Firestore (cópia do que está publicado no console do Firebase).
+// Só a conta da Cozinha lê e altera pedidos, clientes e cardápio. O site só cria pedido novo, conferido campo a campo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ineide() {
+      return request.auth != null && request.auth.token.email == 'cozinhadaineide@gmail.com' && request.auth.token.email_verified == true;
+    }
+    function texto(v, n) { return v is string && v.size() <= n; }
+    function item(i) {
+      return i is map && i.keys().hasOnly(['q', 'tam', 'carne', 'sem', 'preco']) && i.keys().hasAll(['q', 'tam', 'carne', 'preco'])
+        && i.q is int && i.q >= 1 && i.q <= 20 && i.tam in ['P', 'G'] && texto(i.carne, 80)
+        && i.preco is number && i.preco > 0 && i.preco <= 200 && i.get('sem', []) is list && i.get('sem', []).size() <= 12;
+    }
+    function itens(l) {
+      return l is list && l.size() >= 1 && l.size() <= 20 && item(l[0])
+        && (l.size() < 2 || item(l[1])) && (l.size() < 3 || item(l[2])) && (l.size() < 4 || item(l[3])) && (l.size() < 5 || item(l[4]))
+        && (l.size() < 6 || item(l[5])) && (l.size() < 7 || item(l[6])) && (l.size() < 8 || item(l[7])) && (l.size() < 9 || item(l[8]))
+        && (l.size() < 10 || item(l[9])) && (l.size() < 11 || item(l[10])) && (l.size() < 12 || item(l[11])) && (l.size() < 13 || item(l[12]))
+        && (l.size() < 14 || item(l[13])) && (l.size() < 15 || item(l[14])) && (l.size() < 16 || item(l[15])) && (l.size() < 17 || item(l[16]))
+        && (l.size() < 18 || item(l[17])) && (l.size() < 19 || item(l[18])) && (l.size() < 20 || item(l[19]));
+    }
+    function pedidoDoSite(d, id) {
+      return d.keys().hasOnly(['id', 'criado', 'entrega', 'nome', 'tel', 'regiao', 'end', 'horario', 'itens', 'taxa', 'pag', 'obs', 'pago', 'status', 'avisos'])
+        && d.keys().hasAll(['id', 'criado', 'entrega', 'nome', 'tel', 'regiao', 'end', 'horario', 'itens', 'taxa', 'pag', 'obs', 'pago', 'status'])
+        && d.id == id && id.matches('^CI[A-Z0-9]{4,10}$')
+        && d.criado is int && d.entrega is string && d.entrega.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && texto(d.nome, 80) && texto(d.tel, 30) && texto(d.regiao, 60) && texto(d.end, 200) && texto(d.horario, 40) && texto(d.obs, 300)
+        && d.taxa is number && d.taxa >= 0 && d.taxa <= 50 && d.pag in ['pix', 'entrega']
+        && d.pago == false && d.status == 'novo' && d.get('avisos', false) is bool
+        && itens(d.itens);
+    }
+    match /config/{doc} { allow read: if true; allow write: if ineide(); }
+    match /clientes/{id} { allow read, write: if ineide(); }
+    match /pedidos/{id} {
+      allow read, update, delete: if ineide();
+      allow create: if ineide() || pedidoDoSite(request.resource.data, id);
+    }
+  }
+}

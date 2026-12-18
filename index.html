@@ -212,7 +212,7 @@ footer h2{color:var(--y)}
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="core.js"></script>
 <script>
 /* app instalável: Android/Chrome usam o pedido de instalação do navegador; iPhone mostra o passo a passo */
@@ -253,9 +253,9 @@ const H = h => h.replace(/^0/, '').replace(':', 'h').replace(/h00$/, 'h');
 if (!JAN.aberto) {
   const hj = DIA === CI.hoje(), w = new Date().getDay();
   $('fecha').hidden = false;
-  $('fecha').innerHTML = hj ? `Os pedidos de hoje abrem às <b>${H(C.abre)}</b> e vão até as <b>${H(C.fecha)}</b>.`
-    : `${w === 0 || w === 6 ? 'Não fazemos entregas aos sábados e domingos.' : 'Os pedidos de hoje já foram encerrados.'} Pedidos para <b>${esc(CI.fmtDia(DIA))}</b> das <b>${H(C.abre)}</b> às <b>${H(C.fecha)}</b>.`;
-  $('add').disabled = true; $('add').innerHTML = `Pedidos a partir das ${H(C.abre)}`;
+  $('fecha').innerHTML = hj ? `Os pedidos de hoje abrem às <b>${esc(H(C.abre))}</b> e vão até as <b>${esc(H(C.fecha))}</b>.`
+    : `${w === 0 || w === 6 ? 'Não fazemos entregas aos sábados e domingos.' : 'Os pedidos de hoje já foram encerrados.'} Pedidos para <b>${esc(CI.fmtDia(DIA))}</b> das <b>${esc(H(C.abre))}</b> às <b>${esc(H(C.fecha))}</b>.`;
+  $('add').disabled = true; $('add').textContent = `Pedidos a partir das ${H(C.abre)}`;
 }
 // se o horário virar com a página aberta, recarrega (a sacola do mesmo dia continua)
 setInterval(() => { const j = CI.janela(C); if (j.aberto !== JAN.aberto || j.dia !== DIA) location.reload() }, 30000);
@@ -285,7 +285,7 @@ function addTxt() {
 
 function desenha() {
   CI.ls.set('ci.sacola', sac); CI.ls.set('ci.sacolaDia', DIA);
-  $('itens').innerHTML = sac.length ? sac.map((i, k) => `<li><div><b>${i.q}x Marmita ${i.tam}</b> · ${esc(i.carne)}<small>${i.sem.length ? 'sem ' + esc(i.sem.join(', ')) : 'completa'}</small></div><div style="text-align:right"><b>${brl(i.q * i.preco)}</b><br><button type="button" data-k="${k}">Tirar</button></div></li>`).join('')
+  $('itens').innerHTML = sac.length ? sac.map((i, k) => `<li><div><b>${esc(i.q)}x Marmita ${esc(i.tam)}</b> · ${esc(i.carne)}<small>${i.sem.length ? 'sem ' + esc(i.sem.join(', ')) : 'completa'}</small></div><div style="text-align:right"><b>${brl(i.q * i.preco)}</b><br><button type="button" data-k="${k}">Tirar</button></div></li>`).join('')
     : '<li class="vazio">Sua sacola está vazia. Monte sua marmita e toque em Colocar na sacola.</li>';
   const s = sac.reduce((t, i) => t + i.q * i.preco, 0), tx = sac.length ? taxa() : 0, n = sac.reduce((t, i) => t + i.q, 0);
   $('vsub').textContent = brl(s); $('vtaxa').textContent = tx ? brl(tx) : 'grátis'; $('vtot').textContent = brl(s + tx);
@@ -359,6 +359,5 @@ $('fechar').onclick = () => $('dlg').classList.remove('on');
 addTxt(); desenha();
 })();
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

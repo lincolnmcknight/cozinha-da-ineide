@@ -37,13 +37,15 @@ window.CI = (() => {
   const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
 
-  function cfgDoLink() {
-    const m = location.hash.match(/^#c=([\w-]+)/);
-    if (!m) return null;
-    try { return JSON.parse(b64d(m[1])) } catch { return null }
+  // ordem: padrão < salvo neste aparelho pelo painel < salvo na nuvem pelo painel (sempre o mais novo).
+  // Links antigos com #c= não mudam mais nada: só o painel logado altera cardápio, Pix e WhatsApp.
+  const HM = /^\d{2}:\d{2}$/;
+  function cfg() {
+    const c = Object.assign({}, DEF, ls.get('ci.cfg', {}), ls.get('ci.cfgNuvem', {}));
+    if (c.abre && !HM.test(c.abre)) c.abre = DEF.abre;
+    if (c.fecha && !HM.test(c.fecha)) c.fecha = DEF.fecha;
+    return c;
   }
-  // ordem: padrão < salvo neste aparelho < link antigo com #c= < salvo na nuvem pelo painel (sempre o mais novo)
-  function cfg() { return Object.assign({}, DEF, ls.get('ci.cfg', {}), cfgDoLink() || {}, ls.get('ci.cfgNuvem', {})) }
 
   /* ---------- Firebase (nuvem) ---------- */
   const FB = {
@@ -73,7 +75,7 @@ window.CI = (() => {
     return fetch(`${REST}/pedidos?documentId=${encodeURIComponent(p.id)}&key=${FB.apiKey}`, {
       method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fields: fsv(limpo(p)).mapValue.fields })
-    }).then(r => r.ok || r.status === 409).catch(() => false);
+    }).then(r => r.ok).catch(() => false);
   }
   // Cardápio salvo pelo painel (público). Espera no máximo 2,5 s; se falhar usa o último guardado.
   async function carregaNuvem() {
@@ -86,10 +88,6 @@ window.CI = (() => {
       const d = await r.json();
       ls.set('ci.cfgNuvem', JSON.parse(d.fields?.json?.stringValue || '{}'));
     } catch { }
-  }
-  function linkCardapio(c, base) {
-    const { carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega, abre, fecha } = c;
-    return base.split('#')[0] + '#c=' + b64e(JSON.stringify({ carnes, acomp, semana, precos, novosPrecos, regioes, horarios, aceitaNaEntrega, abre, fecha }));
   }
 
   const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -121,7 +119,42 @@ window.CI = (() => {
   const brl = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const num = s => Number(String(s).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const novoId = () => 'CI' + Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[^A-Z0-9]/g, '7');
+  // 6 caracteres sorteados (bilhões de combinações): dois pedidos não ganham o mesmo número
+  const novoId = () => 'CI' + [...crypto.getRandomValues(new Uint8Array(6))].map(x => '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[x % 34]).join('');
+
+  /* ---------- Pedido seguro: tudo que chega de fora (site, link, mensagem, backup) passa por aqui ---------- */
+  const STATUS = ['novo', 'preparo', 'saiu', 'entregue', 'cancelado'];
+  const txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
+  // Devolve uma cópia só com campos conhecidos e no formato certo, ou null se o pedido não presta.
+  function normaliza(p) {
+    if (!p || typeof p !== 'object' || !Array.isArray(p.itens) || !p.itens.length || p.itens.length > 30) return null;
+    const id = txt(p.id, 16).toUpperCase();
+    if (!/^[A-Z0-9]{3,16}$/.test(id)) return null;
+    const itens = [];
+    for (const i of p.itens) {
+      if (!i || typeof i !== 'object') return null;
+      const q = Number(i.q), preco = Number(i.preco);
+      if (!Number.isInteger(q) || q < 1 || q > 50 || (i.tam !== 'P' && i.tam !== 'G') || !Number.isFinite(preco) || preco < 0 || preco > 500) return null;
+      itens.push({ q, tam: i.tam, carne: txt(i.carne, 80), preco,
+        sem: Array.isArray(i.sem) ? i.sem.filter(s => typeof s === 'string').slice(0, 15).map(s => s.slice(0, 80)) : [] });
+    }
+    const criado = Number.isFinite(Number(p.criado)) && Number(p.criado) > 0 ? Number(p.criado) : Date.now();
+    const taxa = Number(p.taxa);
+    const o = { id, criado, entrega: /^\d{4}-\d{2}-\d{2}$/.test(p.entrega) ? p.entrega : dia(criado),
+      nome: txt(p.nome, 80), tel: txt(p.tel, 30), regiao: txt(p.regiao, 60), end: txt(p.end, 200), horario: txt(p.horario, 40),
+      itens, taxa: Number.isFinite(taxa) && taxa >= 0 && taxa <= 100 ? taxa : 0, pag: p.pag === 'entrega' ? 'entrega' : 'pix',
+      obs: txt(p.obs, 300), pago: p.pago === true, status: STATUS.includes(p.status) ? p.status : 'novo' };
+    if (typeof p.avisos === 'boolean') o.avisos = p.avisos;
+    return o;
+  }
+  // Quanto o pedido daria pelo cardápio do dia (para conferir pedidos com preço mexido)
+  function conferePreco(c, p) {
+    const M = cardapioDo(c, p.entrega), P = precos(c, p.entrega);
+    const taxaReg = ((c.regioes || []).find(r => r.n === p.regiao) || {}).t || 0;
+    const esperado = p.itens.reduce((s, i) => s + i.q * ((P[i.tam] || 0) + extra(M, i.carne)), 0) + taxaReg;
+    const fora = p.itens.filter(i => !M.carnes.includes(i.carne)).map(i => i.carne);
+    return { esperado, bate: Math.abs(esperado - total(p)) < 0.01, fora };
+  }
 
   /* ---------- Pix (BR Code estático, padrão do Banco Central) ---------- */
   const semAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase();
@@ -162,9 +195,9 @@ window.CI = (() => {
     try {
       const [id, entrega, nome, tel, regiao, end, horario, it, taxa, pag, obs] = JSON.parse(b64d(s));
       if (!id || !Array.isArray(it) || !it.length) return null;
-      return { id, criado: Date.now(), entrega: entrega || diaEntrega(), nome, tel, regiao, end, horario,
-        itens: it.map(([q, tam, carne, sem, preco]) => ({ q: +q, tam, carne, sem: sem || [], preco: +preco })),
-        taxa: +taxa || 0, pag: pag === 'entrega' ? 'entrega' : 'pix', obs: obs || '', pago: false, status: 'novo' };
+      return normaliza({ id, criado: Date.now(), entrega: entrega || diaEntrega(), nome, tel, regiao, end, horario,
+        itens: it.map(x => Array.isArray(x) ? { q: x[0], tam: x[1], carne: x[2], sem: x[3], preco: x[4] } : null),
+        taxa, pag, obs, pago: false, status: 'novo' });
     } catch { return null }
   }
   const linkPedido = (p, painel) => painel + '#p=' + codPedido(p);
@@ -198,14 +231,14 @@ window.CI = (() => {
       if (m < h.getMonth() + 1 - 6) a++; else if (m > h.getMonth() + 1 + 6) a--;
       entrega = a + '-' + String(m).padStart(2, '0') + '-' + String(+dm[1]).padStart(2, '0');
     }
-    return {
+    return normaliza({
       id: id || novoId(), criado: Date.now(), entrega, nome: campo('Nome'), tel: campo('Telefone'),
       regiao: k < 0 ? ent : ent.slice(0, k), end: k < 0 ? '' : ent.slice(k + 3), horario: campo('Horário'),
       itens, taxa: num(campo('Taxa de entrega')), pag: /entrega/i.test(campo('Pagamento')) ? 'entrega' : 'pix',
       obs: campo('Obs'), pago: false, status: 'novo'
-    };
+    });
   }
   const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
 
-  return { DEF, FB, ls, cfg, chaveCli, enviarNuvem, carregaNuvem, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, extra, lerCarne, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
+  return { DEF, FB, ls, cfg, chaveCli, enviarNuvem, carregaNuvem, normaliza, conferePreco, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, extra, lerCarne, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
 })();

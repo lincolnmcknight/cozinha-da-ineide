@@ -72,6 +72,7 @@ section[hidden]{display:none}
 .cli .op{max-width:none}
 .sumido{background:var(--soft);border-radius:12px;padding:6px 10px;font-weight:700}
 .ficha{background:var(--soft);border-radius:12px;padding:6px 10px}
+.alerta{background:#5a1a12;color:#ffd9c7;border:2px solid #d7261e;border-radius:12px;padding:8px 10px;font-weight:700}
 #mFicha:empty{display:none}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 </style>
@@ -202,12 +203,13 @@ section[hidden]{display:none}
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="core.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), {esc, brl} = CI;
-let C = CI.cfg(), peds = CI.ls.get('ci.pedidos', []), filtro = 'todos', mItens = [], apagar = null;
+const validos = l => (Array.isArray(l) ? l : []).map(CI.normaliza).filter(Boolean);
+let C = CI.cfg(), peds = validos(CI.ls.get('ci.pedidos', [])), filtro = 'todos', mItens = [], apagar = null;
 let fichas = CI.ls.get('ci.fichas', {}), hist = null, cliFiltro = 'todos', cliApagar = null;
 const ST = { novo: 'Novo', preparo: 'Em preparo', saiu: 'Saiu para entrega', entregue: 'Entregue' };
 const PROX = { novo: ['preparo', 'Começar preparo'], preparo: ['saiu', 'Saiu para entrega'], saiu: ['entregue', 'Entregue'] };
@@ -244,8 +246,9 @@ function desenha() {
   $('cards').innerHTML = L.length ? L.map(p => `<article class="card ${p.status}">
     <header><h3>${esc(p.nome) || 'Sem nome'}</h3><span class="st">${ST[p.status]}</span></header>
     <div class="muted">${esc(p.id)} · ${esc(p.horario)} · ${esc(p.regiao)}${p.end ? ' · ' + esc(p.end) : ''}</div>
-    <ul>${p.itens.map(i => `<li>${i.q}x ${i.tam} · ${esc(i.carne)}${i.sem.length ? ' <span class="muted">(sem ' + esc(i.sem.join(', ')) + ')</span>' : ''}</li>`).join('')}</ul>
+    <ul>${p.itens.map(i => `<li>${esc(i.q)}x ${esc(i.tam)} · ${esc(i.carne)}${i.sem.length ? ' <span class="muted">(sem ' + esc(i.sem.join(', ')) + ')</span>' : ''}</li>`).join('')}</ul>
     ${p.obs ? `<div><b>Obs:</b> ${esc(p.obs)}</div>` : ''}
+    ${alertaPreco(p)}
     ${fichas[CI.chaveCli(p)]?.nota ? `<div class="ficha"><b>Ficha:</b> ${esc(fichas[CI.chaveCli(p)].nota)}</div>` : ''}
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="big">${brl(CI.total(p))}</span>
       <span class="chip ${p.pago ? 'ok' : 'av'}">${p.pago ? 'Pago' : p.pag === 'pix' ? 'Aguardando Pix' : 'Paga na entrega'}</span></div>
@@ -257,6 +260,14 @@ function desenha() {
     </div></article>`).join('')
     : `<div class="vazio"><img src="ineide.png" alt=""><h3>Nenhum pedido ${filtro === 'todos' ? 'neste dia' : 'nesta etapa'}</h3><p class="muted">Quando chegar um pedido no WhatsApp, copie a mensagem e cole no campo acima.</p></div>`;
   producao(D);
+}
+// pedido com valor diferente do cardápio daquele dia: avisa antes de a Ineide conferir o Pix
+function alertaPreco(p) {
+  if (p.pago) return ''; // depois de conferido e pago, o aviso não ajuda mais (e o cardápio pode ter mudado)
+  const r = CI.conferePreco(C, p), avisos = [];
+  if (!r.bate) avisos.push(`Confira o valor: pelo cardápio daria <b>${brl(r.esperado)}</b>`);
+  if (r.fora.length) avisos.push(`Carne fora do cardápio do dia: ${esc(r.fora.join(', '))}`);
+  return avisos.length ? `<div class="alerta">⚠ ${avisos.join('<br>⚠ ')}</div>` : '';
 }
 $('filtros').onclick = e => { if (e.target.dataset.f) { filtro = e.target.dataset.f; desenha() } };
 $('cards').onclick = e => {
@@ -288,6 +299,9 @@ function doLink() {
   history.replaceState(null, '', location.pathname + location.search);
   const p = CI.lerCodPedido(m[1]);
   if (!p) return toast('Esse link de pedido está incompleto');
+  // link pode ter sido montado por qualquer pessoa: só entra se a Ineide confirmar
+  const r = CI.conferePreco(C, p);
+  if (!confirm(`Colocar no painel o pedido ${p.id} de ${p.nome || 'sem nome'} (${brl(CI.total(p))})?` + (r.bate ? '' : `\n\nAtenção: pelo cardápio esse pedido daria ${brl(r.esperado)}.`))) return toast('Pedido do link não foi colocado');
   document.querySelector('[data-a=pedidos]')?.click();
   adiciona(p);
 }
@@ -326,7 +340,7 @@ function preencheCli(c) {
 $('mNome').addEventListener('change', () => { const v = $('mNome').value.trim().toLowerCase(); preencheCli(clientes().find(c => c.nome.toLowerCase() === v)) });
 $('mTel').addEventListener('change', () => { const k = CI.chaveCli({ tel: $('mTel').value }); preencheCli(clientes().find(c => c.k === k)) });
 const mDes = () => $('mItens').innerHTML = mItens.map(i => `<li>${i.q}x ${i.tam} · ${esc(i.carne)} · ${brl(i.q * i.preco)}</li>`).join('') || '<li class="muted">Nenhuma marmita ainda</li>';
-$('mAdd').onclick = () => { const P = CI.precos(C, $('dia').value), t = $('mTam').value; mItens.push({ q: Math.max(1, +$('mQ').value || 1), tam: t, carne: $('mCarne').value, sem: [], preco: P[t] + CI.extra(CI.cardapioDo(C, $('dia').value), $('mCarne').value) }); $('mQ').value = 1; mDes() };
+$('mAdd').onclick = () => { const P = CI.precos(C, $('dia').value), t = $('mTam').value; mItens.push({ q: Math.min(50, Math.max(1, Math.round(+$('mQ').value) || 1)), tam: t, carne: $('mCarne').value, sem: [], preco: P[t] + CI.extra(CI.cardapioDo(C, $('dia').value), $('mCarne').value) }); $('mQ').value = 1; mDes() };
 $('fNovo').onsubmit = e => {
   e.preventDefault();
   if (!mItens.length) return toast('Coloque pelo menos uma marmita');
@@ -342,7 +356,7 @@ function producao(D) {
   const carnes = [...new Set([...CI.cardapioDo(C, $('dia').value).carnes, ...D.flatMap(p => p.itens.map(i => i.carne))])];
   const n = (c, t) => D.reduce((s, p) => s + p.itens.filter(i => i.carne === c && (!t || i.tam === t)).reduce((a, i) => a + i.q, 0), 0);
   $('tProd').innerHTML = `<thead><tr><th>Carne</th><th class="n">P</th><th class="n">G</th><th class="n">Total</th></tr></thead><tbody>` +
-    carnes.map(c => `<tr><td>${esc(c)}</td><td class="n">${n(c, 'P')}</td><td class="n">${n(c, 'G')}</td><td class="n big">${n(c)}</td></tr>`).join('') + '</tbody>';
+    carnes.map(c => `<tr><td>${esc(c)}</td><td class="n">${esc(n(c, 'P'))}</td><td class="n">${esc(n(c, 'G'))}</td><td class="n big">${esc(n(c))}</td></tr>`).join('') + '</tbody>';
   const sem = {}; D.forEach(p => p.itens.forEach(i => i.sem.forEach(s => sem[s] = (sem[s] || 0) + i.q)));
   $('semTxt').textContent = Object.keys(sem).length ? 'Marmitas sem: ' + Object.entries(sem).map(([k, v]) => `${k} (${v})`).join(' · ') : 'Todas as marmitas vão completas.';
   const E = [...D].sort((a, b) => String(a.horario).localeCompare(String(b.horario)) || a.regiao.localeCompare(b.regiao));
@@ -400,8 +414,9 @@ $('copiaLink').onclick = () => copiar($('link').textContent, 'Link copiado! Cole
 /* backup */
 $('bkCopia').onclick = () => copiar($('bk').value, 'Backup copiado');
 $('bkRest').onclick = () => {
-  try { const d = JSON.parse($('bk').value); if (!Array.isArray(d)) throw 0;
-    const ids = new Set(peds.map(p => p.id)); d.forEach(p => { if (p && p.id && !ids.has(p.id)) { peds.push(p); sobe(p) } }); salva(); desenha(); toast(`${d.length} pedidos conferidos`) }
+  try { const bruto = JSON.parse($('bk').value); if (!Array.isArray(bruto)) throw 0;
+    const d = validos(bruto), ids = new Set(peds.map(p => p.id)); d.forEach(p => { if (!ids.has(p.id)) { peds.push(p); sobe(p) } }); salva(); desenha();
+    toast(`${d.length} pedidos conferidos` + (bruto.length > d.length ? ` · ${bruto.length - d.length} com defeito ficaram de fora` : '')) }
   catch { toast('Esse texto não é um backup válido') }
 };
 
@@ -437,7 +452,7 @@ function clientes() {
 function historico() {
   if (hist || !naNuvem()) return;
   hist = [];
-  NUVEM.todos().then(l => { hist = l; desenhaCli() }, () => { hist = null });
+  NUVEM.todos().then(l => { hist = validos(l); desenhaCli() }, () => { hist = null });
 }
 const CFILTROS = { todos: 'Todos', sumidos: `Sumidos (${SUMIDO}+ dias)`, novos: 'Pediram 1 vez', cardapio: 'Querem o cardápio' };
 function desenhaCli() {
@@ -510,7 +525,7 @@ function bip() {
   try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination);
     o.frequency.value = 880; g.gain.setValueAtTime(.25, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .6); o.start(); o.stop(a.currentTime + .6) } catch { }
 }
-let ouvindo = false, primeiro = true;
+let ouvindo = false, primeiro = true, avisouRuins = false;
 function conta() {
   const N = window.NUVEM, u = N && N.user, el = $('conta');
   el.hidden = !N; if (!N) return;
@@ -538,7 +553,10 @@ function ouvir() {
   ouvindo = true; primeiro = true;
   const d = new Date(); d.setDate(d.getDate() - 45);
   const desde = CI.dia(d.getTime());
-  NUVEM.ouvir(desde, (docs, novos, cache) => {
+  NUVEM.ouvir(desde, (brutos, novosBrutos, cache) => {
+    // pedido fora do formato (montado de propósito ou com defeito) não entra no painel
+    const docs = validos(brutos), novos = validos(novosBrutos);
+    if (brutos.length > docs.length && !avisouRuins) { avisouRuins = true; toast(`${brutos.length - docs.length} pedido(s) com defeito foram ignorados`) }
     const ids = new Set(docs.map(p => p.id));
     // primeira vez: sobe os pedidos que estavam só neste aparelho
     const migrar = !cache && !CI.ls.get('ci.migrado', false);
@@ -570,6 +588,5 @@ preenche(); desenha(); doLink(); conta();
 }
 </script>
 <script type="module" src="nuvem.js"></script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
