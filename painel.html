@@ -123,7 +123,7 @@ section[hidden]{display:none}
 
 <section id="s-cardapio" hidden>
   <h2>Cardápio da semana</h2>
-  <p class="muted" style="margin-top:0">Um cardápio para cada dia, de segunda a sexta. Sábado e domingo não tem entrega: quem abrir o site no fim de semana já encomenda para segunda. Escreva uma carne ou acompanhamento por linha.</p>
+  <p class="muted" style="margin-top:0">Um cardápio para cada dia, de segunda a sexta. Escreva uma carne ou acompanhamento por linha. Carne com valor a mais: escreva o valor depois de um +, por exemplo <b>Rabada + 5</b>.</p>
   <div class="semana" id="semana"></div>
   <button id="repete" style="margin-top:10px">Repetir o cardápio de segunda nos outros dias</button>
   <h3 style="margin-top:20px">Preços</h3>
@@ -305,7 +305,8 @@ document.querySelectorAll('[data-fecha]').forEach(b => b.onclick = () => b.close
 $('novo').onclick = () => {
   $('mReg').innerHTML = C.regioes.map(r => `<option>${esc(r.n)}</option>`).join('');
   $('mHor').innerHTML = C.horarios.map(h => `<option>${esc(h)}</option>`).join('');
-  $('mCarne').innerHTML = CI.cardapioDo(C, $('dia').value).carnes.map(c => `<option>${esc(c)}</option>`).join('');
+  const MD = CI.cardapioDo(C, $('dia').value);
+  $('mCarne').innerHTML = MD.carnes.map(c => `<option value="${esc(c)}">${esc(c)}${CI.extra(MD, c) ? ' (+ ' + brl(CI.extra(MD, c)) + ')' : ''}</option>`).join('');
   $('nt').textContent = 'Pedido por telefone · ' + CI.fmtDia($('dia').value);
   $('dlCli').innerHTML = clientes().map(c => `<option value="${esc(c.nome)}">${esc(c.tel || '')} · ${esc(c.regiao || '')}</option>`).join('');
   $('mFicha').textContent = '';
@@ -324,7 +325,7 @@ function preencheCli(c) {
 $('mNome').addEventListener('change', () => { const v = $('mNome').value.trim().toLowerCase(); preencheCli(clientes().find(c => c.nome.toLowerCase() === v)) });
 $('mTel').addEventListener('change', () => { const k = CI.chaveCli({ tel: $('mTel').value }); preencheCli(clientes().find(c => c.k === k)) });
 const mDes = () => $('mItens').innerHTML = mItens.map(i => `<li>${i.q}x ${i.tam} · ${esc(i.carne)} · ${brl(i.q * i.preco)}</li>`).join('') || '<li class="muted">Nenhuma marmita ainda</li>';
-$('mAdd').onclick = () => { const P = CI.precos(C, $('dia').value), t = $('mTam').value; mItens.push({ q: Math.max(1, +$('mQ').value || 1), tam: t, carne: $('mCarne').value, sem: [], preco: P[t] }); $('mQ').value = 1; mDes() };
+$('mAdd').onclick = () => { const P = CI.precos(C, $('dia').value), t = $('mTam').value; mItens.push({ q: Math.max(1, +$('mQ').value || 1), tam: t, carne: $('mCarne').value, sem: [], preco: P[t] + CI.extra(CI.cardapioDo(C, $('dia').value), $('mCarne').value) }); $('mQ').value = 1; mDes() };
 $('fNovo').onsubmit = e => {
   e.preventDefault();
   if (!mItens.length) return toast('Coloque pelo menos uma marmita');
@@ -358,7 +359,7 @@ const diaSemana = d => (C.semana || {})[d] && C.semana[d].carnes?.length ? C.sem
 $('repete').onclick = () => { SEM.slice(1).forEach(d => { $('sC' + d).value = $('sC1').value; $('sA' + d).value = $('sA1').value }); toast('Copiado. Agora é só salvar') };
 function preenche() {
   const hojeDS = CI.data(CI.diaEntrega()).getDay();
-  SEM.forEach(d => { const m = diaSemana(d); $('sC' + d).value = m.carnes.join('\n'); $('sA' + d).value = (m.acomp || C.acomp).join('\n');
+  SEM.forEach(d => { const m = diaSemana(d); $('sC' + d).value = m.carnes.map(c => (m.extras || {})[c] ? `${c} + ${v2(m.extras[c])}` : c).join('\n'); $('sA' + d).value = (m.acomp || C.acomp).join('\n');
     document.querySelector(`fieldset[data-d="${d}"]`).classList.toggle('hoje', d === hojeDS) });
   $('cP').value = v2(C.precos.P); $('cG').value = v2(C.precos.G);
   $('nP').value = v2(C.novosPrecos?.P ?? ''); $('nG').value = v2(C.novosPrecos?.G ?? ''); $('nD').value = C.novosPrecos?.desde || '';
@@ -370,8 +371,9 @@ function preenche() {
 const linhas = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
 $('salvar').onclick = () => {
   const novo = {
-    semana: Object.fromEntries(SEM.map(d => [d, { carnes: linhas('sC' + d), acomp: linhas('sA' + d) }])),
-    carnes: linhas('sC1'), acomp: linhas('sA1'),
+    semana: Object.fromEntries(SEM.map(d => { const L = linhas('sC' + d).map(CI.lerCarne);
+      return [d, { carnes: L.map(x => x[0]), acomp: linhas('sA' + d), extras: Object.fromEntries(L.filter(x => x[1] > 0)) }] })),
+    carnes: linhas('sC1').map(l => CI.lerCarne(l)[0]), acomp: linhas('sA1'),
     precos: { P: CI.num($('cP').value), G: CI.num($('cG').value) },
     novosPrecos: $('nD').value ? { P: CI.num($('nP').value), G: CI.num($('nG').value), desde: $('nD').value } : null,
     regioes: linhas('cReg').map(l => { const [n, t] = l.split(';'); return { n: n.trim(), t: CI.num(t || 0) } }),

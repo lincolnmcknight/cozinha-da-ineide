@@ -12,7 +12,7 @@ window.CI = (() => {
     carnes: ['Frango frito', 'Costela cozida com mandioca', 'Estrogonofe de frango'],
     // 1 = segunda … 5 = sexta. Dia sem carnes usa carnes/acomp acima.
     semana: {
-      1: { carnes: ['Filé de peito à parmegiana', 'Filé de peito à milanesa', 'Rabada', 'Linguiça de frango'],
+      1: { carnes: ['Filé de peito à parmegiana', 'Filé de peito à milanesa', 'Rabada', 'Linguiça de frango'], extras: { Rabada: 5 },
            acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Macarrão alho e óleo', 'Salada de cenoura com abobrinha'] },
       2: { carnes: ['Frango ao molho', 'Carne frita acebolada', 'Isca de fígado'],
            acomp: ['Arroz', 'Arroz integral', 'Feijão', 'Farofa', 'Salada de beterraba'] },
@@ -112,7 +112,11 @@ window.CI = (() => {
     const d = new Date(agora); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6);
     return { dia: iso(d), aberto: false };
   }
-  function cardapioDo(c, s) { const m = (c.semana || {})[data(s).getDay()]; return m && m.carnes && m.carnes.length ? { carnes: m.carnes, acomp: m.acomp || c.acomp } : { carnes: c.carnes, acomp: c.acomp } }
+  // extras: valor a mais por carne naquele dia, ex. { Rabada: 5 } (vale para P e G)
+  function cardapioDo(c, s) { const m = (c.semana || {})[data(s).getDay()]; return m && m.carnes && m.carnes.length ? { carnes: m.carnes, acomp: m.acomp || c.acomp, extras: m.extras || {} } : { carnes: c.carnes, acomp: c.acomp, extras: c.extras || {} } }
+  const extra = (M, carne) => +((M.extras || {})[carne]) || 0;
+  // linha do painel "Rabada + 5" (ou "Rabada; 5") -> ['Rabada', 5]
+  const lerCarne = l => { const m = l.match(/^(.*?)\s*[+;]\s*(?:R\$\s*)?(\d+(?:[.,]\d{1,2})?)\s*$/); return m ? [m[1].trim(), num(m[2].replace('.', ','))] : [l.trim(), 0] };
   const precos = (c, s) => (c.novosPrecos && c.novosPrecos.desde && (s || hoje()) >= c.novosPrecos.desde) ? c.novosPrecos : c.precos;
   const brl = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const num = s => Number(String(s).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
@@ -203,5 +207,5 @@ window.CI = (() => {
   }
   const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
 
-  return { DEF, FB, ls, cfg, chaveCli, enviarNuvem, carregaNuvem, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
+  return { DEF, FB, ls, cfg, chaveCli, enviarNuvem, carregaNuvem, linkCardapio, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, extra, lerCarne, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
 })();
