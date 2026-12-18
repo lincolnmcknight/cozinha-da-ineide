@@ -1,7 +1,7 @@
 /* Cozinha da Ineide — service worker: deixa o site instalável como app e abrir mesmo sem internet.
    Sempre tenta a internet primeiro (cardápio e preços sempre atualizados); sem internet, usa a última cópia. */
-const CACHE = 'ci-v1';
-const BASE = ['./', 'index.html', 'painel.html', 'style.css', 'core.js', 'nuvem.js', 'ineide.png', 'ineide-rosto.png', 'icone-192.png'];
+const CACHE = 'ci-v2';
+const BASE = ['./', 'index.html', 'painel.html', 'style.css', 'core.js', 'nuvem.js', 'appcheck.js', 'ineide.png', 'ineide-rosto.png', 'icone-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).catch(() => {}));

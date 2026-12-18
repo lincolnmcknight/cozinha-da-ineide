@@ -55,8 +55,18 @@ window.CI = (() => {
     storageBucket: 'cozinha-da-ineide.firebasestorage.app',
     messagingSenderId: '914057131662',
     appId: '1:914057131662:web:68e8b8f42cf54244dffbdf',
-    dona: 'cozinhadaineide@gmail.com'
+    dona: 'cozinhadaineide@gmail.com',
+    recaptcha: '6LflN0suAAAAANzm7Hy5dYdDFkzU0YClrdu6lcRO' // chave pública do site (reCAPTCHA Enterprise / App Check)
   };
+  // App Check (appcheck.js): token que vai no cabeçalho das chamadas à nuvem. Sem token a tempo, segue sem ele.
+  let acPronto; const acFn = new Promise(r => acPronto = r);
+  const espera = ms => new Promise(r => setTimeout(() => r(null), ms));
+  function appCheckPronto(f) { acPronto(f); f().catch(() => {}) } // já pede o primeiro token ao abrir a página
+  async function cabecalhos(ms) {
+    const h = { 'Content-Type': 'application/json' };
+    try { const f = await Promise.race([acFn, espera(ms)]); const t = f && await Promise.race([f(), espera(ms)]); if (t) h['X-Firebase-AppCheck'] = t } catch { }
+    return h;
+  }
   const REST = `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
   // Valor JS -> formato da API REST do Firestore
   const fsv = v => v === null || v === undefined ? { nullValue: null }
@@ -71,17 +81,19 @@ window.CI = (() => {
   // Cliente é identificado pelo telefone (só dígitos, sem o 55); sem telefone, pelo nome
   const chaveCli = p => { const t = String(p.tel || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return t.length >= 8 ? t : 'n-' + String(p.nome || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 40) };
   // Site do cliente: grava o pedido na nuvem (só cria; não lê nada de ninguém)
-  function enviarNuvem(p) {
+  async function enviarNuvem(p) {
+    const headers = await cabecalhos(4000); // o token já costuma estar pronto desde que a página abriu
     return fetch(`${REST}/pedidos?documentId=${encodeURIComponent(p.id)}&key=${FB.apiKey}`, {
-      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields: fsv(limpo(p)).mapValue.fields })
+      method: 'POST', keepalive: true, headers, body: JSON.stringify({ fields: fsv(limpo(p)).mapValue.fields })
     }).then(r => r.ok).catch(() => false);
   }
   // Cardápio salvo pelo painel (público). Espera no máximo 2,5 s; se falhar usa o último guardado.
+  // Primeira visita (sem cardápio guardado) espera um pouco mais pelo App Check.
   async function carregaNuvem() {
     try {
+      const headers = await cabecalhos(ls.get('ci.cfgNuvem', null) ? 1500 : 4000);
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
-      const r = await fetch(`${REST}/config/cardapio?key=${FB.apiKey}`, { signal: ctl.signal, cache: 'no-store' });
+      const r = await fetch(`${REST}/config/cardapio?key=${FB.apiKey}`, { signal: ctl.signal, cache: 'no-store', headers });
       clearTimeout(t);
       if (r.status === 404) return ls.set('ci.cfgNuvem', {});
       if (!r.ok) return;
@@ -240,5 +252,5 @@ window.CI = (() => {
   }
   const wa = (fone, texto) => 'https://wa.me/' + String(fone).replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1') + '?text=' + encodeURIComponent(texto);
 
-  return { DEF, FB, ls, cfg, chaveCli, enviarNuvem, carregaNuvem, normaliza, conferePreco, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, extra, lerCarne, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
+  return { DEF, FB, ls, cfg, appCheckPronto, cabecalhos, chaveCli, enviarNuvem, carregaNuvem, normaliza, conferePreco, hoje, dia, data, DIAS, nomeDia, fmtDia, util, diaEntrega, janela, cardapioDo, extra, lerCarne, precos, brl, num, esc, novoId, pix, qrSvg, subtotal, total, mensagem, lerMensagem, lerCodPedido, linkPedido, wa };
 })();

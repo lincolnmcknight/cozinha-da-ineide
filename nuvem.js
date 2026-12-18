@@ -1,12 +1,13 @@
 /* Cozinha da Ineide — painel na nuvem (Firebase): login com Google e pedidos em tempo real */
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import './appcheck.js'; // App Check antes de tudo: o Firestore só aceita chamadas com a prova do site
+import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, onSnapshot, doc, setDoc, deleteDoc, getDocs }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const { FB } = window.CI;
-const app = initializeApp(FB);
+const app = getApps()[0] || initializeApp(FB);
 const auth = getAuth(app);
 auth.languageCode = 'pt';
 // cache no aparelho: o painel abre e funciona mesmo com internet fraca
